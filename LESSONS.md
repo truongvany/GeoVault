@@ -1,0 +1,48 @@
+# LESSONS.md — Nhật Ký Bài Học Kỹ Thuật & Thiết Kế (GeoVault)
+
+Ghi nhận các lỗi thực tế, bẫy thiết kế hoặc bẫy hiệu năng đã phát hiện trong quá trình xây dựng GeoVault để không bao giờ lặp lại.
+
+> **Mẫu ghi mục mới:**
+> `### L00X — [Category] Tiêu đề ngắn gọn (YYYY-MM-DD)`
+> - **Vấn đề:** Chuyện gì đã xảy ra hoặc nguy cơ gì được phát hiện.
+> - **Nguyên nhân gốc:** Lý do dẫn đến lỗi.
+> - **Giải pháp:** Cách đã xử lý dứt điểm.
+> - **Quy tắc rút ra:** Luật áp dụng vĩnh viễn cho các task sau.
+
+---
+
+### L001 — [Design / Docs] Lệch pha tài liệu (Doc Drift) giữa GDD và Spec (2026-12-11)
+- **Vấn đề:** Phiên bản đầu của `game-play.md` mô tả game FPS Unity/UE5 (50+ cổ vật, sập hầm), trong khi `spec.md` và `GOAL.md` lại mô tả game Web góc nhìn thứ 3 đảo hoang (8 báu vật).
+- **Nguyên nhân gốc:** Ý tưởng được điều chỉnh cục bộ ở file kỹ thuật mà không đồng bộ ngược lại GDD gốc.
+- **Giải pháp:** Chốt lại toàn bộ gameplay qua phiên `/grill-me`, sau đó viết lại đồng bộ cùng lúc `game-play.md`, `spec.md`, `GOAL.md`, `PLAN.md` và `TASK.md`.
+- **Quy tắc rút ra:** Mọi thay đổi cơ chế hoặc số liệu phải cập nhật từ [game-play.md](file:///y:/Thuc_tap/GeoVault/game-play.md) → [spec.md](file:///y:/Thuc_tap/GeoVault/spec.md) trước khi sửa code.
+
+### L002 — [UX / Controls] Xung đột phím tắt `Q` giữa Máy Dò Radar và xoay Camera (2026-12-11)
+- **Vấn đề:** Ở bản spec cũ, phím `Q` vừa được gán cho Radar vừa gán cho xoay camera `Q/E`.
+- **Nguyên nhân gốc:** Thiết kế phím tắt tách rời giữa mục Công cụ và mục Camera.
+- **Giải pháp:** Chuyển hẳn sang điều khiển FPS (chuột Pointer Lock xoay 360°), khóa bảng phím tắt duy nhất trong [spec.md](file:///y:/Thuc_tap/GeoVault/spec.md#L18-L32): `1/2/Q/E/F/T/R/G/B/H`.
+- **Quy tắc rút ra:** Toàn bộ keybinding phải khai báo tập trung tại 1 hằng số map và có unit test kiểm tra không trùng phím.
+
+### L003 — [Balance / Math] Bảng thời gian đào lệch với công thức Damage (2026-12-11)
+- **Vấn đề:** Bảng thời gian vỡ đá cũ ghi Cuốc Lv.5 đập Đá cứng tốn `1.6s`, nhưng theo công thức `420 / (260 × 2.6)` thực tế chỉ tốn `0.77s` và thiếu định nghĩa `MaterialMultiplier`.
+- **Nguyên nhân gốc:** Ước lượng bảng thời gian bằng tay thay vì tính từ công thức chuẩn có làm tròn số nhát nguyên `Math.ceil()`.
+- **Giải pháp:** Chốt hàm `getHardnessPenalty(pickLv, recLv)` (`1.0 / 0.75 / 0.55 / 0.40`) và tính thời gian theo số nhát nguyên `ceil(hardness / effectiveDamage) / swingSpeed`.
+- **Quy tắc rút ra:** Mọi bảng cân bằng số liệu trong game phải được kiểm chứng tự động bằng Vitest (`dataIntegrity.test.ts`).
+
+### L004 — [WebGL Performance] Không dùng nhiều `PointLight` động cho Đèn Cắm Hang (2026-12-11)
+- **Vấn đề:** Trong hầm mỏ FPS tối, người chơi cắm 20–50 Đèn Cắm Hang; nếu mỗi đèn là một `THREE.PointLight` thực thì shader fragment sẽ tụt xuống `< 20 FPS` trên laptop tích hợp.
+- **Nguyên nhân gốc:** Chi phí tính toán ánh sáng động tăng tuyến tính theo số light trên mỗi pixel trong Forward Rendering của Three.js.
+- **Giải pháp:** Dùng **BFS Voxel Lightmap (`Uint8Array`)** lan truyền độ sáng trên lưới và ghi vào `vertexColors` của mesh Marching Cubes; chỉ dùng **đúng 1 `SpotLight` động** cho Đèn Pin trên tay.
+- **Quy tắc rút ra:** Mọi nguồn sáng cố định trong lòng đất đi qua `voxelLighting.ts`, tuyệt đối không sinh `PointLight` theo số lượng vật phẩm người chơi đặt.
+
+### L005 — [Smooth Voxel] Rách khe (Seams) giữa các Chunk Marching Cubes (2026-12-11)
+- **Vấn đề:** Khi tách lưới `64×48×64` thành các chunk `16³`, nếu mỗi chunk chỉ duyệt nội bộ `0..15` thì bề mặt biên giữa hai chunk sẽ hở khe nhìn xuyên ra ngoài trời.
+- **Nguyên nhân gốc:** Các ô biên cần đỉnh nội suy từ mẫu mật độ `16` thuộc chunk liền kề; khi đào ở biên cũng cần rebuild cả chunk hàng xóm.
+- **Giải pháp:** Mỗi chunk Marching Cubes luôn lấy mẫu `17×17×17` điểm trực tiếp từ mảng phẳng `VoxelWorld`, và `carveSphere` tự đánh dirty chunk hàng xóm khi tọa độ khoét chạm `lx <= 1` hoặc `lx >= 14`.
+- **Quy tắc rút ra:** Luôn viết unit test kiểm tra biên chunk (`x = 16, y = 16, z = 16`) ngay ở Milestone M1.
+
+### L006 — [3D Pipeline] Tách bạch Procedural Terrain và BlenderMCP Hero Assets (2026-12-11)
+- **Vấn đề:** Khi kết hợp `ahujasid/mcp-for-blender`, rất dễ sa đà vào việc dựng cả hang đá bằng Blender (không đào được real-time) hoặc chờ dựng xong 24 file `.glb` mới dám code gameplay.
+- **Nguyên nhân gốc:** Nhầm lẫn vai trò giữa địa hình biến dạng động (Dynamic Voxel) và vật thể trưng bày tĩnh (Static Hero Assets).
+- **Giải pháp:** Địa hình hang đá giữ 100% Smooth Voxel Three.js; dùng `mcp-for-blender` chỉ cho 24 Cổ vật, 3 bậc Rương, Công cụ cầm tay và đạo cụ Trại, đi qua loader **GLB-first + Procedural Fallback**.
+- **Quy tắc rút ra:** Game phải luôn chạy đầy đủ 100% chức năng kể cả khi thư mục `public/models/` đang trống.
