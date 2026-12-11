@@ -9,19 +9,19 @@
 
 ## Milestone M0 — Scaffold, Data Contracts & Static Game Data
 
-- [ ] **T0.1 — Khởi tạo dự án Vite + React + TS + Three.js + Vitest**
+- [x] **T0.1 — Khởi tạo dự án Vite + React + TS + Three.js + Vitest**
   - **Track:** Setup | **Deps:** —
   - **Files:** `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/main.tsx`, `src/App.tsx`
   - **Việc cần làm:** Cài đặt `react`, `react-dom`, `three`, `@types/three`, `@react-three/fiber`, `@react-three/drei`, `@react-three/postprocessing`, `postprocessing`, `zustand`, `tailwindcss`, `lucide-react`, `vitest`. Bật `strict: true`, `noUnusedLocals: true` trong `tsconfig.json`.
   - **Done when:** `npx tsc --noEmit` và `npm run build` pass không lỗi, trang trắng mở lên chạy được trên dev server.
 
-- [ ] **T0.2 — Khóa Data Contracts cốt lõi**
+- [x] **T0.2 — Khóa Data Contracts cốt lõi**
   - **Track:** Data | **Deps:** `T0.1`
   - **Files:** `src/types/game.ts`
   - **Việc cần làm:** Định nghĩa đầy đủ các interface/type: `StratumId`, `StratumDef`, `ChapterId`, `ChapterDef`, `ChestTier`, `BuriedChest`, `UnopenedChestItem`, `ArtifactRarity`, `QualityGrade`, `ArtifactDef`, `MuseumEntry`, `ActiveToolId`, `EquipmentState`, `ConsumablesInventory`, `PlacedLadder`, `PlacedIlluminator`, `SprayMark`, `ActiveBomb`, `PlayerProgress`, `WorldOp`.
   - **Done when:** `npx tsc --noEmit` pass; toàn bộ field khớp 100% mục 5 trong [spec.md](file:///y:/Thuc_tap/GeoVault/spec.md).
 
-- [ ] **T0.3 — Khai báo bảng dữ liệu Địa tầng, Trang bị & Vật tư**
+- [x] **T0.3 — Khai báo bảng dữ liệu Địa tầng, Trang bị & Vật tư**
   - **Track:** Data | **Deps:** `T0.2`
   - **Files:** `src/data/strata.ts`, `src/data/equipment.ts`, `src/data/dropTables.ts`
   - **Việc cần làm:**
@@ -30,7 +30,7 @@
     - Khai báo bảng tỷ lệ rơi Xu/Mảnh và bảng xác suất mở 3 bậc Rương theo Hạng `S/A/B`.
   - **Done when:** Có unit test `src/engine/__tests__/dataIntegrity.test.ts` xác nhận mọi tổng xác suất `=== 1.0`, mọi cấp nâng cấp tăng đơn điệu, không trùng ID.
 
-- [ ] **T0.4 — Khai báo nội dung 3 Chương Di Chỉ, 24 Cổ Vật & Bàn Tư Liệu**
+- [x] **T0.4 — Khai báo nội dung 3 Chương Di Chỉ, 24 Cổ Vật & Bàn Tư Liệu**
   - **Track:** Data | **Deps:** `T0.2`
   - **Files:** `src/data/chapters.ts`, `src/data/artifacts.ts`, `src/data/loreQuizzes.ts`
   - **Việc cần làm:**
@@ -43,13 +43,13 @@
 
 ## Milestone M1 — Smooth Voxel Engine (Marching Cubes), Site Generator & FPS Physics
 
-- [ ] **T1.1 — Viết Seeded PRNG & 3D Noise thuần TypeScript**
+- [x] **T1.1 — Viết Seeded PRNG & 3D Noise thuần TypeScript**
   - **Track:** Track A (Engine) | **Deps:** `T0.1`
   - **Files:** `src/engine/prng.ts`
   - **Việc cần làm:** Cài đặt `mulberry32(seed)` và hàm 3D Value/Simplex Noise + FBM (Fractal Brownian Motion) mang tính tất định 100% theo `seed` (cần thiết cho cả nút *Mở Khu Khai Quật Mới* lẫn Co-op M5).
   - **Done when:** Unit test chạy 2 lần cùng `seed` trả về chuỗi giá trị giống nhau từng bit.
 
-- [ ] **T1.2 — Xây dựng lõi lưu trữ `VoxelWorld` (64×48×64, Chunk 16³)**
+- [x] **T1.2 — Xây dựng lõi lưu trữ `VoxelWorld` (64×48×64, Chunk 16³)**
   - **Track:** Track A (Engine) | **Deps:** `T0.3`, `T1.1`
   - **Files:** `src/engine/voxelWorld.ts`
   - **Việc cần làm:**
@@ -57,13 +57,13 @@
     - Viết hàm `sampleDensity(x, y, z)` nội suy tam tuyến (trilinear), `computeNormal(x, y, z)` bằng central differences, `getStratumAt(x, y, z)`, `carveSphere(cx, cy, cz, radius, maxRecLv)` và quản lý `dirtyChunks: Set<number>` (tự động đánh dirty chunk lân cận khi điểm khoét sát biên `0` hoặc `15`).
   - **Done when:** Unit test xác nhận `carveSphere` giảm mật độ đúng vùng bán kính, không phá `bedrock`, và tự đánh dirty chunk hàng xóm khi khoét tại `x = 16`.
 
-- [ ] **T1.3 — Xây dựng `voxelLighting.ts` (Ánh sáng BFS mặt trời + Đèn Cắm Hang)**
+- [x] **T1.3 — Xây dựng `voxelLighting.ts` (Ánh sáng BFS mặt trời + Đèn Cắm Hang)**
   - **Track:** Track A (Engine) | **Deps:** `T1.2`
   - **Files:** `src/engine/voxelLighting.ts`
   - **Việc cần làm:** Cài đặt thuật toán BFS flood-fill truyền ánh sáng mặt trời từ tầng đỉnh xuống hang lộ thiên (giá trị `0..15`) và hàm `addLightSource` / `recomputeLightAround(x, y, z)` khi đặt **Đèn Cắm Hang** hoặc khi khoét thông tường hang.
   - **Done when:** Unit test kiểm chứng ánh sáng lan giảm dần đúng bán kính `7` ô quanh Đèn Cắm Hang và thời gian cập nhật cục bộ `< 1.5ms`.
 
-- [ ] **T1.4 — Xây dựng thuật toán Marching Cubes (`marchingCubes.ts`)**
+- [x] **T1.4 — Xây dựng thuật toán Marching Cubes (`marchingCubes.ts`)**
   - **Track:** Track A (Engine) | **Deps:** `T1.2`, `T1.3`
   - **Files:** `src/engine/marchingCubesTables.ts`, `src/engine/marchingCubes.ts`
   - **Việc cần làm:**
@@ -71,7 +71,7 @@
     - Viết `buildChunkMeshData(world, cx, cy, cz)` lấy mẫu `17×17×17` (mượn 1 hàng biên chống rách khe), nội suy đỉnh tại `isoLevel = 0.5`, tính pháp tuyến mượt từ gradient `density`, tính màu đỉnh từ `material` × `voxelLight`, dùng pre-allocated scratch buffers.
   - **Done when:** Unit test benchmark xác nhận build 1 chunk `16×16×16` phức tạp tốn **`< 3ms`**, không có `NaN` trong positions/normals, 2 chunk kề nhau khớp khít biên không hở khe.
 
-- [ ] **T1.5 — Xây dựng `siteGenerator.ts` (Sinh Địa Đạo 4 Tầng & Rải 3 Bậc Rương)**
+- [x] **T1.5 — Xây dựng `siteGenerator.ts` (Sinh Địa Đạo 4 Tầng & Rải 3 Bậc Rương)**
   - **Track:** Track A (Engine) | **Deps:** `T0.4`, `T1.2`, `T1.3`
   - **Files:** `src/engine/siteGenerator.ts`
   - **Việc cần làm:**
@@ -80,7 +80,7 @@
     - Rải `14–18` **Rương Cổ Vật** (Rương Thường ở tầng 2, Rương Hiếm ở tầng 3, Rương Hoàng Gia ở tầng 4) đảm bảo khoảng cách tối thiểu `>= 8m` giữa các Rương, và gán lớp vỏ cầu `preservation_clay` (`r = 1.2m`) xung quanh mỗi Rương.
   - **Done when:** Unit test chạy với 10 seed khác nhau đều sinh ra đủ 3 bậc Rương, cửa hầm thông thoáng không bị bít, tất cả Rương đều nằm trong đúng tầng và có vỏ `preservation_clay`.
 
-- [ ] **T1.6 — Xây dựng `fpsPhysics.ts` (Va chạm Smooth Voxel, Auto-step & Leo Thang)**
+- [x] **T1.6 — Xây dựng `fpsPhysics.ts` (Va chạm Smooth Voxel, Auto-step & Leo Thang)**
   - **Track:** Track A (Engine) | **Deps:** `T1.2`
   - **Files:** `src/engine/fpsPhysics.ts`
   - **Việc cần làm:**
@@ -93,7 +93,7 @@
 
 ## Milestone M2 — Core Mining Loop, Lucky Drops, Integrity Buffer & Field Toolkit
 
-- [ ] **T2.1 — Xây dựng `miningEngine.ts` (Raycast, Độ cứng, Độ bền & Lucky Drops)**
+- [x] **T2.1 — Xây dựng `miningEngine.ts` (Raycast, Độ cứng, Độ bền & Lucky Drops)**
   - **Track:** Track A (Engine) | **Deps:** `T0.3`, `T1.2`
   - **Files:** `src/engine/miningEngine.ts`
   - **Việc cần làm:**
@@ -103,7 +103,7 @@
     - Khóa đào khi `pickaxeDurability <= 0` (trả về mã trạng thái `'broken_pickaxe'`).
   - **Done when:** Unit test xác minh chính xác bảng thời gian đào Lv.1 vs Lv.5 trên cả 4 tầng (sai số `0`), độ bền giảm đúng công thức, và khi `durability = 0` không thể khoét thêm.
 
-- [ ] **T2.2 — Xây dựng `chestEngine.ts` (Buffer Đất Sét, Bay–Chổi, Mở Rương & Trùng lặp)**
+- [x] **T2.2 — Xây dựng `chestEngine.ts` (Buffer Đất Sét, Bay–Chổi, Mở Rương & Trùng lặp)**
   - **Track:** Track A (Engine) | **Deps:** `T0.3`, `T0.4`, `T2.1`
   - **Files:** `src/engine/chestEngine.ts`
   - **Việc cần làm:**
@@ -112,7 +112,7 @@
     - Viết `openChest(chestItem, chapterId, museum, rng)`: roll độ hiếm có cộng `rarityBoost` theo Hạng `S/A/B`, chọn cổ vật trong Chương, xử lý 3 nhánh: *Cổ vật mới (+KP)* / *Trùng nhưng Hạng cao hơn (nâng cấp + chênh KP)* / *Trùng Hạng <= (quy đổi RF)*.
   - **Done when:** Unit test bao phủ 100% các nhánh: Buffer nhát đầu 0 damage, cuốc tiếp giảm đúng 20% dừng ở 20%, Bay–Chổi thu đủ Integrity 100% Hạng S, mở Rương xử lý đúng cả 3 trường hợp trùng lặp.
 
-- [ ] **T2.3 — Xây dựng Bộ Công Cụ Thực Địa (`radarEngine`, `bombEngine`, Pin Đèn, Thang, Sơn)**
+- [x] **T2.3 — Xây dựng Bộ Công Cụ Thực Địa (`radarEngine`, `bombEngine`, Pin Đèn, Thang, Sơn)**
   - **Track:** Track A (Engine) | **Deps:** `T1.2`, `T1.3`, `T2.2`
   - **Files:** `src/engine/radarEngine.ts`, `src/engine/bombEngine.ts`
   - **Việc cần làm:**
@@ -122,7 +122,7 @@
     - Xử lý đặt/thu hồi **Thang Dây**, đặt **Đèn Cắm Hang** (gọi `voxelLighting`), và đặt **Decal Bình Sơn Đánh Dấu**.
   - **Done when:** Unit test kiểm chứng Radar Lv.1 vs Lv.5, Bom Thường không phá Đá Phong Ấn nhưng Bom Địa Chấn phá được, nổ sát Rương trừ đúng 40% Integrity, Pin Đèn Pin tiêu hao & sạc chuẩn.
 
-- [ ] **T2.4 — Xây dựng Zustand Store, Kinh tế & Lưu Tiến Trình `localStorage`**
+- [x] **T2.4 — Xây dựng Zustand Store, Kinh tế & Lưu Tiến Trình `localStorage`**
   - **Track:** Track A (State) | **Deps:** `T2.1`, `T2.2`, `T2.3`
   - **Files:** `src/store/useGameStore.ts`, `src/store/worldRuntime.ts`
   - **Việc cần làm:**
@@ -134,7 +134,7 @@
 
 ## Milestone M3 — Tactile 3D FPS Visuals, Procedural Audio & Base Camp Hub
 
-- [ ] **T3.1 — Xây dựng `VoxelWorldRenderer.tsx` (48 Chunk Mesh + Vật liệu Địa tầng)**
+- [x] **T3.1 — Xây dựng `VoxelWorldRenderer.tsx` (48 Chunk Mesh + Vật liệu Địa tầng)**
   - **Track:** Track B (3D Scene) | **Deps:** `T1.4`, `T2.4`
   - **Files:** `src/scene/VoxelWorldRenderer.tsx`, `src/scene/textures.ts`
   - **Việc cần làm:**
@@ -143,7 +143,7 @@
     - Trong `useFrame`, mỗi frame xử lý các chunk nằm trong `worldRuntime.dirtyChunks` (tối đa 4 chunk/frame nếu nổ bom lớn để không khựng FPS), cập nhật `BufferGeometry` và `.dispose()` sạch khi đổi map.
   - **Done when:** Hang đá Smooth Voxel hiện ra mượt trên trình duyệt, không rách khe chunk, đào vào từng hốc cập nhật tức thì ở 60 FPS.
 
-- [ ] **T3.2 — Xây dựng `FirstPersonRig.tsx` & `HeldToolModels.tsx` (Camera FPS + Tay Cầm 3D)**
+- [x] **T3.2 — Xây dựng `FirstPersonRig.tsx` & `HeldToolModels.tsx` (Camera FPS + Tay Cầm 3D)**
   - **Track:** Track B (3D Scene) | **Deps:** `T1.6`, `T3.1`
   - **Files:** `src/scene/FirstPersonRig.tsx`, `src/scene/HeldToolModels.tsx`
   - **Việc cần làm:**
@@ -151,7 +151,7 @@
     - Dựng model 3D procedural gắn vào camera cho từng công cụ đang cầm: **Cuốc 5 cấp** (đổi chất liệu/màu sắc/phát sáng từ Sắt → Đồng → Thép → Titan → Kim Cương), **Bay & Chổi**, **Máy Dò Radar** (đèn LED nhấp nháy theo khoảng cách), **Bình Sơn**, **Thuốc Nổ**, kèm hoạt ảnh vung bổ, rung nhẹ camera (screen shake) khi đập đá cứng và **1 `SpotLight` Đèn Pin** nhấp nháy khi pin `< 20%`.
   - **Done when:** Di chuyển FPS, đổi công cụ, vung cuốc, gọt Bay–Chổi và bật/tắt Đèn Pin trong hang tối mượt mà, Pointer Lock nhả/khóa sạch khi mở/đóng UI.
 
-- [ ] **T3.3 — Xây dựng `PlacedEntities.tsx` & `DigParticles.tsx` (Rương, Đèn, Thang, Sơn, Bom, Tia Lửa)**
+- [x] **T3.3 — Xây dựng `PlacedEntities.tsx` & `DigParticles.tsx` (Rương, Đèn, Thang, Sơn, Bom, Tia Lửa)**
   - **Track:** Track B (3D Scene) | **Deps:** `T2.3`, `T3.1`
   - **Files:** `src/scene/PlacedEntities.tsx`, `src/scene/DigParticles.tsx`
   - **Việc cần làm:**
@@ -160,13 +160,13 @@
     - Dùng `InstancedMesh` tạo mảnh vỡ đúng màu địa tầng + **tia lửa tóe mạnh** khi đập Đá vôi / Đá Phong Ấn + hiệu ứng Xu Vàng Cổ bay hút về phía người chơi khi rơi Lucky Drop.
   - **Done when:** Đào chạm Rương thấy lớp sét sáng cảnh báo, gọt sạch thấy Rương bật ra, đặt Thang/Đèn/Sơn/Bom đều bám đúng mặt vách đá Smooth Voxel.
 
-- [ ] **T3.4 — Xây dựng `soundSynth.ts` (Web Audio API Procedural)**
+- [x] **T3.4 — Xây dựng `soundSynth.ts` (Web Audio API Procedural)**
   - **Track:** Audio | **Deps:** `T2.4`
   - **Files:** `src/audio/soundSynth.ts`
   - **Việc cần làm:** Tổng hợp hoàn toàn bằng Web Audio API (không cần file MP3 nặng): tiếng *xột xoạt* Đất bồi, *bụp* Đất nện, *cốc* Đá vôi, *KENG!* kim loại Đá Phong Ấn, tiếng *bụp* mềm Buffer đất sét, tiếng chổi quét, tiếng *bíp* Radar thay đổi pitch theo khoảng cách, tiếng *leng keng* Xu cổ, tiếng đếm ngược & nổ Bom, fanfare Mở Rương theo độ hiếm.
   - **Done when:** Tất cả hiệu ứng âm thanh phát sạch không rè/clip, tự unlock AudioContext sau cú click đầu tiên và có nút bật/tắt âm lượng trong HUD.
 
-- [ ] **T3.5 — Xây dựng `CampScene.tsx`, `ExplorerHud.tsx`, `ChestUnboxModal.tsx` & `ForgeShopModal.tsx`**
+- [x] **T3.5 — Xây dựng `CampScene.tsx`, `ExplorerHud.tsx`, `ChestUnboxModal.tsx` & `ForgeShopModal.tsx`**
   - **Track:** Track B + Track C | **Deps:** `T3.2`, `T3.3`, `T3.4`
   - **Files:** `src/scene/CampScene.tsx`, `src/ui/ExplorerHud.tsx`, `src/ui/ChestUnboxModal.tsx`, `src/ui/ForgeShopModal.tsx`
   - **Việc cần làm:**
@@ -179,13 +179,13 @@
 
 ## Milestone M4 — 3 Chapters, 24 Procedural 3D Artifacts, 3D Museum & Polish
 
-- [ ] **T4.1 — Dựng 24 Model 3D Low-Poly Procedural (`ArtifactModels.tsx`)**
+- [x] **T4.1 — Dựng 24 Model 3D Low-Poly Procedural (`ArtifactModels.tsx`)**
   - **Track:** Track B (3D Scene) | **Deps:** `T0.4`, `T3.1`
   - **Files:** `src/scene/ArtifactModels.tsx`
   - **Việc cần làm:** Xây dựng factory `renderArtifactMesh(meshKind)` dựng 24 hình khối procedural đặc trưng kết hợp `CanvasTexture` hoa văn truyền thống (8 món Đông Sơn: *Trống Đồng Ngọc Lũ, Thạp Đồng, Lưỡi Cày, Rìu Chiến, Dao Găm, Khuyên Tai, Mũi Tên, Gương Đồng*; 8 món Chăm Pa: *Apsara, Vương Miện Vàng, Đài Thờ, Garuda, Linga–Yoni, Mặt Nạ Kosa, Bình Gò Sành, Tiền Vàng*; 8 món Hoàng Thành: *Ấn Vàng, Tranh Cuộn, Bình Chu Đậu, Lá Đề Rồng, Kiếm Nghi Lễ, Ngọc Bội, Đĩa Men Ngọc, Tiền Đồng*).
   - **Done when:** Tất cả 24 `meshKind` render rõ nét, dễ phân biệt bằng mắt thường, xoay mượt khi trưng bày và hiển thị đúng trong cả Modal Mở Rương lẫn Bảo Tàng 3D.
 
-- [ ] **T4.2 — Xây dựng Bảo Tàng 3D 3 Sảnh (`MuseumScene.tsx`) & `ArtifactInspectHud.tsx`**
+- [x] **T4.2 — Xây dựng Bảo Tàng 3D 3 Sảnh (`MuseumScene.tsx`) & `ArtifactInspectHud.tsx`**
   - **Track:** Track B + Track C | **Deps:** `T3.5`, `T4.1`
   - **Files:** `src/scene/MuseumScene.tsx`, `src/ui/ArtifactInspectHud.tsx`
   - **Việc cần làm:**
@@ -194,7 +194,7 @@
     - Người chơi đi bộ FPS tự do trong Bảo tàng, nhìn vào bục bấm `E` mở `ArtifactInspectHud.tsx` đọc **Thẻ Bách Khoa Sử Học** và xem Hạng cao nhất đã đạt.
   - **Done when:** Mở Rương trúng cổ vật mới → đi thẳng vào Bảo Tàng 3D thấy hiện vật đã đặt đúng bục, bấm `E` xem thẻ sử học mượt mà.
 
-- [ ] **T4.3 — Xây dựng `ChapterMapModal.tsx` & `LoreDeskModal.tsx` (3 Chương + Reset Seed + Đố Nhanh)**
+- [x] **T4.3 — Xây dựng `ChapterMapModal.tsx` & `LoreDeskModal.tsx` (3 Chương + Reset Seed + Đố Nhanh)**
   - **Track:** Track C (UI) | **Deps:** `T0.4`, `T2.4`, `T3.5`
   - **Files:** `src/ui/ChapterMapModal.tsx`, `src/ui/LoreDeskModal.tsx`
   - **Việc cần làm:**
@@ -202,7 +202,7 @@
     - `LoreDeskModal.tsx`: Giao diện đọc nhanh tư liệu lịch sử & trả lời câu hỏi ngắn (tùy chọn) để thưởng `+KP` và gán `hintedChestId` vào 1 Rương Hiếm/Hoàng Gia trên Radar của bản đồ hiện tại.
   - **Done when:** Mở khóa chuyển đổi trơn tru cả 3 Chương (đổi rõ tông màu địa tầng & bảng cổ vật), nút *Mở Khu Khai Quật Mới* tạo hang hoàn toàn mới, trả lời đúng tại Bàn Tư Liệu hiện chấm gợi ý Rương trên Radar.
 
-- [ ] **T4.4 — Kiểm Thử Hiệu Năng, Balance Tuning & Zero Memory Leak**
+- [x] **T4.4 — Kiểm Thử Hiệu Năng, Balance Tuning & Zero Memory Leak**
   - **Track:** QA / Polish | **Deps:** `T4.1`, `T4.2`, `T4.3`
   - **Files:** `src/scene/VoxelWorldRenderer.tsx`, `src/data/equipment.ts`, `src/data/dropTables.ts`
   - **Việc cần làm:**
@@ -215,13 +215,13 @@
 
 ## Milestone M5 — Cloud Save, Leaderboards & Co-op 2–4 Players (Cloudflare)
 
-- [ ] **T5.1 — Thiết lập Cloudflare Worker & Schema D1 (`worker/`)**
+- [x] **T5.1 — Thiết lập Cloudflare Worker & Schema D1 (`worker/`)**
   - **Track:** Backend | **Deps:** `T4.4`
   - **Files:** `worker/wrangler.jsonc`, `worker/schema.sql`, `worker/src/index.ts`
   - **Việc cần làm:** Tạo bảng D1 `players`, `museum_entries`, `leaderboard`; viết API `GET/PUT /api/save` (đồng bộ tiến trình JSON + bảo vệ ghi đè bằng `updatedAt`) và `GET /api/leaderboard` (Top nhà khảo cổ theo số cổ vật & `KP`).
   - **Done when:** Chạy `wrangler dev` local test lưu/tải tiến trình và truy vấn bảng xếp hạng thành công.
 
-- [ ] **T5.2 — Xây dựng Durable Object `ExcavationRoomDO.ts` (Co-op 2–4 Người)**
+- [x] **T5.2 — Xây dựng Durable Object `ExcavationRoomDO.ts` (Co-op 2–4 Người)**
   - **Track:** Backend | **Deps:** `T5.1`
   - **Files:** `worker/src/ExcavationRoomDO.ts`
   - **Việc cần làm:**
@@ -230,7 +230,7 @@
     - Cài đặt **Instanced Chest Loot**: khi 1 Rương đạt `clayRemaining <= 0`, phát sự kiện `chest_extracted` gửi phần Rương riêng tới toàn bộ thành viên trong phòng.
   - **Done when:** Test WebSocket với 2–4 client đồng thời: người mới vào sau replay đủ `ops` ra đúng hình hang đã đào, bóc 1 Rương cả 2–4 client đều nhận 1 bản Rương riêng.
 
-- [ ] **T5.3 — Tích hợp Co-op Client, Avatar Đồng Đội 3D & `CoopLobbyModal.tsx`**
+- [x] **T5.3 — Tích hợp Co-op Client, Avatar Đồng Đội 3D & `CoopLobbyModal.tsx`**
   - **Track:** Track B + Track C | **Deps:** `T5.2`
   - **Files:** `src/net/coopClient.ts`, `src/scene/RemotePlayers.tsx`, `src/ui/CoopLobbyModal.tsx`
   - **Việc cần làm:**
@@ -239,8 +239,54 @@
     - Dựng `CoopLobbyModal.tsx` (Tạo phòng lấy mã 6 ký tự, Nhập mã vào phòng, xem danh sách 2–4 thành viên, nút Rời phòng về Solo).
   - **Done when:** Mở 2 tab trình duyệt khác nhau vào cùng 1 mã phòng: thấy nhau di chuyển trong hang Smooth Voxel, đào chung 1 vách đá không lệch mesh, người A bóc Rương người B cũng nhận được Rương vào Ba lô.
 
-- [ ] **T5.4 — Deploy Production & Kiểm Thử End-to-End**
+- [x] **T5.4 — Deploy Production & Kiểm Thử End-to-End**
   - **Track:** DevOps / QA | **Deps:** `T5.3`
   - **Files:** `worker/wrangler.jsonc`, `README.md`
   - **Việc cần làm:** Deploy Frontend + Cloudflare Worker/D1/DO; viết hướng dẫn chạy local & deploy ngắn gọn trong `README.md`; chạy checklist nghiệm thu cuối cùng đối chiếu [GOAL.md](file:///y:/Thuc_tap/GeoVault/GOAL.md).
   - **Done when:** Bản web chạy trực tuyến ổn định 60 FPS, chơi trọn vẹn cả Solo lẫn Co-op 2–4 người, Cloud Save & Bảng xếp hạng hoạt động bình thường.
+
+---
+
+## Milestone M6 — Sảnh Chính (Main Hub), Đăng Nhập/Đăng Ký, Nâng Cấp Texture Đất Đá, Đèn Pin & Radar 360°
+
+> **Kế hoạch chi tiết:** [plans/phase-m6-hub-visual-upgrade.md](file:///y:/Thuc_tap/GeoVault/plans/phase-m6-hub-visual-upgrade.md)
+
+- [x] **T6.1 — Hệ thống Đăng Nhập / Đăng Ký Hybrid (Cloudflare D1 + Multi-Account LocalStorage)**
+  - **Track:** Track A + Track C + Backend | **Deps:** `T5.4`
+  - **Files:** `src/store/authStore.ts`, `src/store/useGameStore.ts`, `src/ui/AuthScreen.tsx`, `worker/schema.sql`, `worker/src/index.ts`
+  - **Việc cần làm:**
+    - Tạo màn hình Đăng nhập / Đăng ký (`AuthScreen.tsx`) với validation rõ ràng, hỗ trợ nhiều tài khoản tách biệt hoàn toàn trên cùng trình duyệt (`geovault_save_v1_<userId>`) khi chơi offline, và đồng bộ API `POST /api/auth/register` & `POST /api/auth/login` trên Cloudflare D1 khi có backend.
+    - Thêm state điều hướng màn hình `appScreen: 'auth' | 'hub' | 'island' | 'museum_3d'`.
+  - **Done when:** Đăng ký 2 tài khoản khác nhau lưu tiến trình hoàn toàn độc lập; đăng xuất/đăng nhập lại khôi phục đúng `RF`/`KP`/trang bị/Bảo Tàng; unit test pass.
+
+- [x] **T6.2 — Sảnh Chính (Main Hub) tách biệt: Đảo Khai Quật, Kho Vật Phẩm & Bảo Tàng 2 Chế Độ**
+  - **Track:** Track B + Track C | **Deps:** `T6.1`
+  - **Files:** `src/ui/MainHubScreen.tsx`, `src/ui/IslandSelectView.tsx`, `src/ui/WarehouseView.tsx`, `src/ui/MuseumGalleryView.tsx`, `src/scene/CampScene.tsx`, `src/scene/GeoVaultCanvas.tsx`, `src/App.tsx`
+  - **Việc cần làm:**
+    - Xây dựng **Sảnh Chính** sau đăng nhập gồm 3 khu vực lớn: **Đảo Khai Quật** (chọn 1/3 Đảo để vào đào), **Kho Vật Phẩm** (Mở Rương 360°, Sửa/Nâng cấp 5 trang bị, Mua 6 vật tư), **Bảo Tàng Của Tôi** (mặc định Thư viện lưới 24 cổ vật + xem 3D 360° + nút *"Tham quan Bảo Tàng 3D"* đi bộ FPS 3 sảnh độc lập).
+    - Dọn gọn cảnh trên Đảo: gỡ Bảo Tàng & Xưởng Rèn khỏi Đảo, chỉ giữ điểm hạ cánh gọn + Cửa hầm + Cột Trở Về Sảnh Chính (`[E]` hoặc giữ `[H]`).
+  - **Done when:** Chơi trọn luồng Đăng nhập → Sảnh Chính → Kho Vật Phẩm → Chọn Đảo → Xuống hầm đào lấy Rương → Về Sảnh Chính → Mở Rương trong Kho → Xem hiện vật ở Bảo Tàng (cả dạng lưới lẫn 3D FPS).
+
+- [x] **T6.3 — Nâng Cấp Texture 4 Tầng Đất/Đá Sắc Nét (Atlas 512²) & Tăng Cường Ánh Sáng Đèn Pin**
+  - **Track:** Track A (`marchingCubes.ts`) + Track B (`textures.ts`, `VoxelWorldRenderer.tsx`, `FirstPersonRig.tsx`) | **Deps:** `T6.2`
+  - **Files:** `src/engine/marchingCubes.ts`, `src/scene/textures.ts`, `src/scene/VoxelWorldRenderer.tsx`, `src/scene/FirstPersonRig.tsx`
+  - **Việc cần làm:**
+    - Xuất thêm thuộc tính tầng vật liệu trên đỉnh từ `marchingCubes.ts` để `VoxelWorldRenderer.tsx` áp dụng **Texture Atlas 2×2 độ phân giải cao** phân biệt rõ rệt 4 tầng: Cát bồi hạt mịn, Đất nện vỉa ngang + gạch vỡ, Đá vôi nứt tảng lớn (bump sâu), Đá Phong Ấn gân tinh thể phát sáng nhẹ + Đất sét bảo quản ánh vàng.
+    - Nâng cấp `SpotLight` Đèn Pin theo chuẩn physically-correct (`intensity` 24→56, `decay={1.15}`, `angle={0.72}`, tầm chiếu 18–35m) và nâng nhẹ sàn ánh sáng hang tối (`0.14`) để thấy rõ vân đất đá ở rìa chùm sáng.
+  - **Done when:** Xuống hầm phân biệt ngay 4 tầng đất/đá bằng cả màu sắc lẫn vân bề mặt sắc nét; Đèn Pin chiếu sáng rõ ràng xa 15–30m ở 60 FPS (vẫn giữ đúng 1 `SpotLight`, 0 `PointLight`).
+
+- [x] **T6.4 — Nâng Cấp Radar GPR: Vòng Sóng 3D Bao Phủ, Radar Tròn 360° HUD & Tiếng "Pip" Theo Khoảng Cách**
+  - **Track:** Track B + Track C + Audio | **Deps:** `T6.2`
+  - **Files:** `src/scene/RadarPulseOverlay.tsx`, `src/scene/FirstPersonRig.tsx`, `src/scene/GeoVaultCanvas.tsx`, `src/ui/ExplorerHud.tsx`, `src/audio/soundSynth.ts`
+  - **Việc cần làm:**
+    - Dựng `RadarPulseOverlay.tsx` vẽ **vòng sóng Radar 3D phát sáng lan tỏa** xung quanh nhân vật đúng bán kính quét `scanRadius` + tín hiệu mờ xuyên vách tại vị trí Rương trong tầm quét (0 `PointLight`).
+    - Thêm **Minimap Radar tròn 360°** trên `ExplorerHud.tsx` xoay theo hướng nhìn `yaw`, có tia quét xoay và chấm Rương nhấp nháy theo bậc Rương.
+    - Nâng cấp `soundSynth.ts` + `FirstPersonRig.tsx`: khi bật/cầm Radar `[Q]` và có Rương trong tầm quét, tự động kêu **`pip... pip...`** liên tục, nhịp nhanh dần (`0.95s → 0.16s`) và cao độ tăng dần (`680Hz → 1560Hz`) khi lại gần Rương.
+  - **Done when:** Bấm `[Q]` dưới hầm thấy ngay vòng sóng 3D bao phủ xung quanh + vòng Radar 360° trên HUD + tiếng `pip-pip-pip` rõ ràng tăng tốc khi tiến gần Rương cổ vật.
+
+- [x] **T6.5 — Kiểm Thử Tổng Thể Milestone M6 & Đồng Bộ Tài Liệu**
+  - **Track:** QA / Tests | **Deps:** `T6.1`, `T6.2`, `T6.3`, `T6.4`
+  - **Files:** `src/engine/__tests__/authAndRadar.test.ts`, `TASK.md`, `HANDOFF.md`, `README.md`
+  - **Việc cần làm:** Viết unit test cho Auth tách tài khoản, thuộc tính tầng địa chất Marching Cubes và công thức nhịp `pip` Radar; chạy trọn bộ `npx tsc --noEmit`, `npx vitest run`, `npm run build` và cập nhật `TASK.md`/`HANDOFF.md`.
+  - **Done when:** 0 lỗi TypeScript, 100% unit tests pass, build production sạch, WebGL2 giữ vững 60 FPS (1 `SpotLight`, 0 `PointLight`).
+

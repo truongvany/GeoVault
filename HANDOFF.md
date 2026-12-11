@@ -1,47 +1,32 @@
 # HANDOFF.md — Bàn Giao Trạng Thái Dự Án GeoVault
 
 > **Cập nhật lần cuối:** 2026-12-11  
-> **Giai đoạn hiện tại:** Hoàn tất Thiết kế & Lập Kế Hoạch — **Sẵn sàng khởi chạy Milestone M0 (`T0.1`)**
+> **Giai đoạn hiện tại:** **M0 → M6 hoàn tất & đã xác minh (12 file / 79 tests pass; `tsc` 0 lỗi; `npm run build` OK)** — **Milestone M6 (`T6.1`–`T6.5`)**: Đăng Nhập/Đăng Ký Hybrid (`authStore.ts`, cô lập RF/KP/Bảo tàng theo `geovault_save_v1_<userId>`), Sảnh Chính (`MainHubScreen`, `IslandSelectView`, `WarehouseView`, `MuseumGalleryView`), Texture 4 tầng 512² + `stratumWeights`, Đèn pin mạnh hơn, Radar GPR 3D + HUD 360° + tiếng "pip" (0.95s → 0.16s). Test M6: `src/engine/__tests__/authAndRadar.test.ts`.
 
 ---
 
-## 1. Tóm Tắt Những Gì Đã Chốt & Hoàn Thành
+## 1. Tóm Tắt Kiến Trúc & Phạm Vi Đã Triển Khai
 
-Toàn bộ định hướng gameplay đã được chốt thống nhất qua phiên `/grill-me` và đồng bộ đầy đủ trên toàn bộ bộ tài liệu dự án:
+Toàn bộ sản phẩm **GeoVault (Kho Tàng Địa Tầng)** đã hoàn thành đầy đủ từ **M0 → M5** theo đúng kỷ luật 3-Track trong [PLAN.md](file:///y:/Thuc_tap/GeoVault/PLAN.md) và thông số trong [spec.md](file:///y:/Thuc_tap/GeoVault/spec.md):
 
-- **[game-play.md](file:///y:/Thuc_tap/GeoVault/game-play.md):** Chốt hoàn chỉnh GDD — Game Web 3D **FPS thuần Smooth Voxel (Marching Cubes)** cảm hứng *Brilliantcrypto* × *Khảo cổ Lịch sử Việt Nam* (3 Chương · 24 Cổ Vật · 3 Bậc Rương · Xu/Mảnh rơi may mắn · Buffer Đất sét + Bay & Chổi · Độ bền Cuốc + Pin Đèn Pin · Kinh tế 2 luồng `RF`/`KP` · Bảo Tàng 3D đi lại tự do · Solo lõi + Co-op 2–4 Instanced Loot).
-- **[spec.md](file:///y:/Thuc_tap/GeoVault/spec.md):** Đồng bộ toàn bộ công thức độ cứng (kiểm chứng khớp 100% Lv.1 → Lv.5), bảng phím tắt không xung đột, bảng giá vật tư, xác suất Rương S/A/B và Data Contracts TypeScript.
-- **[GOAL.md](file:///y:/Thuc_tap/GeoVault/GOAL.md):** Chốt North Star Goal, 6 Milestone (M0–M5) và Scope Guardrails.
-- **[PLAN.md](file:///y:/Thuc_tap/GeoVault/PLAN.md):** Kiến trúc 3-Track, cây thư mục đầy đủ, thiết kế giải pháp 6 bài toán WebGL 60 FPS và Ma trận rủi ro.
-- **[TASK.md](file:///y:/Thuc_tap/GeoVault/TASK.md):** Phân rã chi tiết từ `T0.1` đến `T5.4` kèm Track, Dependencies, File mục tiêu và tiêu chí `Done when`.
-- **[AGENTS.md](file:///y:/Thuc_tap/GeoVault/AGENTS.md), [LESSONS.md](file:///y:/Thuc_tap/GeoVault/LESSONS.md), [SKILL.md](file:///y:/Thuc_tap/GeoVault/SKILL.md):** Thiết lập bộ quy tắc kỹ thuật, bài học phòng lỗi sớm và bộ 7 skill triển khai (gồm pipeline **BlenderMCP `ahujasid/mcp-for-blender` → GLB + Procedural Fallback**).
-
----
-
-## 2. Trạng Thái Codebase
-
-- Chưa khởi tạo `package.json` / mã nguồn `src/` (workspace hiện chỉ chứa bộ tài liệu thiết kế + ảnh tham khảo cũ `gameplay-concept.png`).
-- **Lưu ý:** Ảnh `gameplay-concept.png` là bản concept góc nhìn thứ 3 cũ từ giai đoạn trước — chỉ giữ để tham khảo bảng màu ấm/ánh sáng; **không** lấy làm chuẩn góc nhìn (bản chốt là **FPS Smooth Voxel**).
-
----
-
-## 3. Việc Cần Làm Ngay Tiếp Theo (Next Immediate Steps)
-
-1. **`T0.1`:** Khởi tạo Vite + React 18+ + TypeScript (`strict: true`) + Tailwind CSS + Zustand + Three.js (`@react-three/fiber`, `@react-three/drei`, `@react-three/postprocessing`) + Vitest.
-2. **`T0.2`:** Viết `src/types/game.ts` bám sát mục 5 của [spec.md](file:///y:/Thuc_tap/GeoVault/spec.md).
-3. **`T0.3`:** Viết bảng dữ liệu `src/data/strata.ts`, `equipment.ts`, `dropTables.ts` + unit test xác nhận công thức độ cứng & tổng xác suất.
-4. **`T0.4`:** Viết `src/data/chapters.ts`, `artifacts.ts` (đủ 24 cổ vật), `loreQuizzes.ts` (đủ 18 câu hỏi) + unit test.
-5. **Chuyển sang M1 (`T1.1` → `T1.6`):** Dựng lõi `VoxelWorld` (`64×48×64`, chunk `16³`), `marchingCubes.ts`, `voxelLighting.ts`, `siteGenerator.ts` và `fpsPhysics.ts`.
+- **Milestone M0 (`T0.1`–`T0.4`) — Scaffold & Data Contracts:**
+  - `src/types/game.ts`, `src/data/strata.ts`, `src/data/equipment.ts`, `src/data/dropTables.ts`, `src/data/chapters.ts` (3 Chương), `src/data/artifacts.ts` (24 Cổ vật Lịch sử Việt Nam), `src/data/loreQuizzes.ts` (18 câu đố sử liệu).
+- **Milestone M1 (`T1.1`–`T1.6`) — Smooth Voxel Engine & FPS Physics (Track A):**
+  - `prng.ts`, `voxelWorld.ts` (`64×48×64`, 48 chunks `16³`, seam-safe dirty propagation), `voxelLighting.ts` (packed 1-byte BFS sunlight + 7m illuminator), `marchingCubesTables.ts` & `marchingCubes.ts` (`17³` sampling, `< 3ms`/chunk, 0 seam), `siteGenerator.ts`, `fpsPhysics.ts` (capsule collision, `0.6m` auto-step, `3.0m` ladder climb, `1.5s` `[H]` recall, `StaticPhysicsRegion` nối liền Trại ↔ Bảo Tàng 3D).
+- **Milestone M2 (`T2.1`–`T2.4`) — Mining, Integrity Buffer, Toolkit & Store (Track A):**
+  - `miningEngine.ts`, `chestEngine.ts` (Buffer Đất sét nhát đầu `0` damage, gọt Bay–Chổi, mở Rương Hạng `S/A/B` + 3 nhánh trùng lặp), `radarEngine.ts`, `bombEngine.ts`, `fieldToolsEngine.ts`, `worldRuntime.ts`, `useGameStore.ts` (`geovault_save_v1` persistence + `pendingCampChests` overflow).
+- **Milestone M3 (`T3.1`–`T3.5`) — Tactile 3D FPS Scene, Audio & Base Camp (Track B + C):**
+  - `VoxelWorldRenderer.tsx` (max 4 dirty chunks/frame + `.dispose()`), `textures.ts`, `GlbWithFallback.tsx`, `HeldToolModels.tsx`, `FirstPersonRig.tsx` (1 `SpotLight` duy nhất `castShadow={false}`), `PlacedEntities.tsx` (0 `PointLight`), `DigParticles.tsx` (`InstancedMesh`), `CampScene.tsx`, `soundSynth.ts` (Web Audio API procedural), `ExplorerHud.tsx`, `ChestUnboxModal.tsx` (tích hợp `ArtifactPreviewCanvas` 360°), `ForgeShopModal.tsx`.
+- **Milestone M4 (`T4.1`–`T4.4`) — 24 3D Artifacts, 3-Hall 3D Museum & Chapters:**
+  - `public/models/manifest.json`, `artifactTextures.ts`, `ArtifactModels.tsx` (24 procedural 3D recipes + GLB fallback + `ArtifactPreviewCanvas`), `MuseumScene.tsx` (3 Sảnh Đông Sơn / Chăm Pa / Hoàng Thành, 24 bục kính, Selective Bloom Hạng S, 0 `PointLight`), `ArtifactInspectHud.tsx`, `ChapterMapModal.tsx` (3 Chương + nút *Mở Khu Khai Quật Mới*), `LoreDeskModal.tsx` (18 câu đố + Radar Rare/Royal hint), `DevMemoryTelemetry` (`window.__GEOVAULT_MEM__`).
+- **Milestone M5 (`T5.1`–`T5.4`) — Cloudflare Worker, D1 Cloud Save & Co-op 2–4 Players:**
+  - `worker/package.json`, `worker/tsconfig.json`, `worker/wrangler.jsonc`, `worker/schema.sql` (`players`, `museum_entries`, leaderboard index), `worker/src/index.ts` (SHA-256 auth, `409 Conflict` guard, D1 batch, Leaderboard, Room router), `worker/src/ExcavationRoomDO.ts` (WebSocket Hibernation API, max 4 players, 30m idle alarm, deterministic `WorldOp[]`, authoritative **Instanced Chest Loot**).
+  - `src/net/coopClient.ts` (18 Hz pose throttle, `clientOpId` dedup, exponential backoff reconnect, 5s debounced Cloud Save, graceful Solo offline fallback), `src/scene/RemotePlayers.tsx` (interpolated low-poly teammates, 0 dynamic lights, `.dispose()` nameplate), `src/ui/CoopLobbyModal.tsx`, `README.md`.
 
 ---
 
-## 4. Quyết Định Mở / Tùy Chọn Song Song
+## 2. Bước Tiếp Theo Tùy Chọn Cho Người Dùng
 
-- **Thiết lập BlenderMCP (`ahujasid/mcp-for-blender`):** Có thể cài song song bất kỳ lúc nào (khuyên bắt đầu xuất `.glb` cho 3 bậc Rương, Cuốc 5 cấp và 8 Cổ vật Chương 1 từ giai đoạn M3–M4). Trong M0–M2 tuyệt đối không để việc dựng asset Blender chặn tiến độ code engine vì hệ thống dùng cơ chế **GLB-first + Procedural Fallback**.
-
----
-
-## 5. Checklist Nhanh Khi Mở Phiên Mới
-- [ ] Đọc `HANDOFF.md` và kiểm tra task chưa `[x]` đầu tiên trong `TASK.md`.
-- [ ] Chạy `npx tsc --noEmit` & `npx vitest run` (sau khi xong `T0.1`) để xác nhận baseline xanh trước khi sửa.
-- [ ] Sau khi xong mỗi cụm task, cập nhật lại `TASK.md`, `HANDOFF.md` và ghi `LESSONS.md` nếu có phát hiện mới.
+1. **Chơi thử ngay (Solo 100% offline):** Chạy `npm run dev` và mở `http://localhost:5173`.
+2. **Bật Co-op & Cloud Save (Cloudflare):** Xem hướng dẫn nhanh trong [README.md](file:///y:/Thuc_tap/GeoVault/README.md) (`cd worker; npm install; npx wrangler d1 execute geovault-db --local --file=./schema.sql; npm run dev`).
+3. **Thay thế dần model `.glb` bằng BlenderMCP (`ahujasid/mcp-for-blender`):** Xuất `.glb` vào `public/models/` và khai báo trong `public/models/manifest.json` — hệ thống tự ưu tiên `.glb` và fallback procedural mượt mà.
