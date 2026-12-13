@@ -1,49 +1,95 @@
 /**
- * T6.2 — IslandSelectView.tsx
- * Hub sub-view: Choose 1 of 3 Chapters, unlock with KP, generate New Seed,
- * and launch into the 3D Excavation Island (`appScreen = 'island'`).
+ * IslandSelectView.tsx — Editorial Museum Chapter & Expedition Selection (T9.1).
+ * - Real Vietnamese heritage artwork per Chapter behind directional obsidian scrims
+ * - Strictly 2 font families (Cormorant Garamond display + Be Vietnam Pro UI, tabular-nums)
+ * - Single clear primary CTA per context (zero duplicate header CTA), Radar Lore hint shortcut
+ * - Clear 4-strata geological legend under the color ribbon & untruncated chapter descriptions
+ * - Tightened vertical rhythm fitting 3 chapter cards + Đảo Test sandbox cleanly on 1280×720
  */
 
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import {
-  ArrowLeft,
+  ArrowRight,
   Award,
+  Backpack,
   CheckCircle2,
   Compass,
   FlaskConical,
+  Hammer,
   Lock,
   Pickaxe,
+  Radar,
   RefreshCw,
   Sparkles,
   Unlock,
 } from 'lucide-react';
 import { ARTIFACTS_BY_CHAPTER } from '../data/artifacts';
 import { CHAPTERS } from '../data/chapters';
+import { getBackpackTier, getPickaxeTier } from '../data/equipment';
+import { STRATA } from '../data/strata';
 import { useGameStore } from '../store/useGameStore';
-import type { ChapterId } from '../types/game';
+import type { ChapterId, DiggableStratumId } from '../types/game';
 
 interface IslandSelectViewProps {
-  onBack: () => void;
+  onBack?: () => void;
 }
 
-export function IslandSelectView({ onBack }: IslandSelectViewProps) {
+const CHAPTER_ARTWORK: Record<ChapterId, string> = {
+  dong_son: '/images/landing/chapter-dong-son.jpg',
+  cham_pa: '/images/landing/chapter-cham-pa.jpg',
+  imperial_citadel: '/images/landing/chapter-imperial.jpg',
+};
+
+const STRATA_LEGEND: ReadonlyArray<{
+  id: DiggableStratumId;
+  shortLabel: string;
+  levelLabel: string;
+}> = [
+  { id: 'alluvial_sand', shortLabel: 'Đất bồi', levelLabel: 'Lv.1' },
+  { id: 'rammed_earth', shortLabel: 'Đất nện', levelLabel: 'Lv.2' },
+  { id: 'ancient_limestone', shortLabel: 'Đá vôi', levelLabel: 'Lv.3' },
+  { id: 'sealed_monolith', shortLabel: 'Phong ấn', levelLabel: 'Lv.4' },
+];
+
+function handleCardSpotlight(e: MouseEvent<HTMLDivElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 100;
+  const y = ((e.clientY - rect.top) / rect.height) * 100;
+  e.currentTarget.style.setProperty('--mx', `${x.toFixed(1)}%`);
+  e.currentTarget.style.setProperty('--my', `${y.toFixed(1)}%`);
+}
+
+export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
   const kp = useGameStore((s) => s.kp);
   const unlockedChapters = useGameStore((s) => s.unlockedChapters);
   const currentChapter = useGameStore((s) => s.currentChapter);
   const currentSiteSeed = useGameStore((s) => s.currentSiteSeed);
+  const hintedChestId = useGameStore((s) => s.hintedChestId);
   const museum = useGameStore((s) => s.museum);
+  const equipment = useGameStore((s) => s.equipment);
+  const consumables = useGameStore((s) => s.consumables);
+  const chestBagCount = useGameStore((s) => s.chestBag.length);
   const unlockChapter = useGameStore((s) => s.unlockChapter);
   const selectChapter = useGameStore((s) => s.selectChapter);
   const generateNewSiteSeed = useGameStore((s) => s.generateNewSiteSeed);
   const setAppScreen = useGameStore((s) => s.setAppScreen);
+  const setHubSection = useGameStore((s) => s.setHubSection);
   const enterTestIsland = useGameStore((s) => s.enterTestIsland);
+  const openModal = useGameStore((s) => s.openModal);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const pickaxeTier = getPickaxeTier(equipment.pickaxeLevel);
+  const pickaxePct = Math.round((equipment.pickaxeDurability / pickaxeTier.maxDurability) * 100);
+  const maxBagSlots = getBackpackTier(equipment.backpackLevel).chestSlots;
+  const totalBombs = consumables.bomb_standard + consumables.bomb_seismic;
+  const bagFull = chestBagCount >= maxBagSlots;
+  const pickaxeLow = pickaxePct <= 25;
 
   const handleUnlock = (chapterId: ChapterId, nameVi: string) => {
     const ok = unlockChapter(chapterId);
     if (ok) {
-      setStatusMessage(`Đã mở khóa ${nameVi}! Bạn có thể vào khai quật ngay.`);
+      setStatusMessage(`Đã mở khóa ${nameVi}. Bạn có thể vào khai quật ngay.`);
     }
   };
 
@@ -57,83 +103,108 @@ export function IslandSelectView({ onBack }: IslandSelectViewProps) {
 
   const handleNewSeed = () => {
     const newSeed = generateNewSiteSeed();
-    setStatusMessage(
-      `Đã tạo địa đạo mới (#${newSeed}) với mạng lưới hang & Rương Cổ Vật hoàn toàn mới!`,
-    );
+    setStatusMessage(`Đã tạo địa đạo mới (#${newSeed}) cho chương đang chọn.`);
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3.5 px-5 py-4 sm:px-8">
+      {/* Editorial Header (Zero duplicate primary CTA) */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-heritage text-3xl leading-tight font-bold tracking-tight text-[#FEF6E4] sm:text-4xl">
+            Chọn Đảo Khai Quật
+          </h1>
+          <p className="mt-0.5 text-sm text-[#A89A89]">
+            Mở khóa di chỉ bằng Điểm Tri Thức (
+            <span className="font-semibold text-[#5EEAD4] tabular-nums">
+              {kp.toLocaleString('vi-VN')} KP
+            </span>
+            , không trừ điểm tích lũy).
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3.5 py-2 text-xs font-semibold text-stone-200 transition hover:border-amber-400/50 hover:bg-stone-800"
+            onClick={() => openModal('lore_desk')}
+            className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#2DD4BF] sm:text-sm ${
+              hintedChestId
+                ? 'border-[#2DD4BF]/50 bg-[#112421] text-[#99F6E4] hover:border-[#2DD4BF]/80'
+                : 'border-[#2DD4BF]/35 bg-[#0C1917]/90 text-[#5EEAD4] hover:border-[#2DD4BF]/70 hover:text-[#99F6E4]'
+            }`}
           >
-            <ArrowLeft className="h-4 w-4" />
-            Quay lại Sảnh Chính
+            <Radar className="h-4 w-4 shrink-0" />
+            <span>Lấy gợi ý Radar Rương Hiếm</span>
+            {hintedChestId && (
+              <span
+                className="h-2 w-2 rounded-full bg-[#2DD4BF]"
+                title="Đã kích hoạt gợi ý Radar cho địa đạo hiện tại"
+              />
+            )}
           </button>
-          <div>
-            <h2 className="text-xl font-extrabold text-amber-100">Chọn Đảo Khai Quật</h2>
-            <p className="text-xs text-stone-400">
-              Mở khóa Chương bằng Điểm Tri Thức ({kp.toLocaleString()} KP — không trừ KP tích lũy)
-            </p>
-          </div>
+
+          <button
+            type="button"
+            onClick={handleNewSeed}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#D4A359]/25 bg-[#120E0A]/90 px-3.5 py-2 text-xs font-medium text-[#DFD3C3] transition-colors duration-200 hover:border-[#D4A359]/55 hover:text-[#FDE68A] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#D4A359] sm:text-sm"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#D4A359]" />
+            <span className="tabular-nums">Đổi địa đạo (#{currentSiteSeed})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Quiet Hairline Readiness Strip (Zero nested box cage) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#D4A359]/16 py-2.5 text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#C8B9A6] tabular-nums">
+          <span className="inline-flex items-center gap-1.5">
+            <Pickaxe className="h-3.5 w-3.5 text-[#D4A359]" />
+            <span>
+              {pickaxeTier.nameVi} Lv.{equipment.pickaxeLevel}{' '}
+              <strong className={pickaxeLow ? 'text-rose-400' : 'text-[#5EEAD4]'}>
+                ({pickaxePct}%)
+              </strong>
+            </span>
+          </span>
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-[#D4A359]/20 sm:block" />
+          <span className="inline-flex items-center gap-1.5">
+            <Backpack className="h-3.5 w-3.5 text-[#D4A359]" />
+            <span className={bagFull ? 'font-semibold text-[#F59E0B]' : ''}>
+              Ba lô rương {chestBagCount}/{maxBagSlots}
+            </span>
+          </span>
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-[#D4A359]/20 sm:block" />
+          <span className="text-[#A89A89]">
+            {totalBombs} bom · {consumables.illuminator} đèn cắm · {consumables.ladder} thang dây
+          </span>
         </div>
 
         <button
           type="button"
-          onClick={() => handleEnterIsland(currentChapter)}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-stone-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
+          onClick={() => setHubSection('warehouse')}
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors duration-200 focus:outline-none sm:text-sm ${
+            pickaxeLow || bagFull
+              ? 'text-[#F59E0B] hover:text-[#FDE68A]'
+              : 'text-[#E5B567] hover:text-[#FDE68A]'
+          }`}
         >
-          <Pickaxe className="h-4 w-4" />
-          Vào Đảo Hiện Tại Ngay
+          <Hammer className="h-3.5 w-3.5" />
+          <span>
+            {bagFull ? 'Mở rương tại kho' : pickaxeLow ? 'Sửa cuốc tại kho' : 'Chuẩn bị tại kho'}
+          </span>
+          <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {statusMessage && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-2.5 text-xs font-medium text-emerald-200">
-          <Sparkles className="h-4 w-4 shrink-0 text-emerald-400" />
+        <div className="flex items-center gap-2.5 border-l-2 border-[#2DD4BF] bg-[#0F1F1C]/80 px-4 py-2 text-sm text-[#CCFBF1]">
+          <Sparkles className="h-4 w-4 shrink-0 text-[#2DD4BF]" />
           <span>{statusMessage}</span>
         </div>
       )}
 
-      {/* Testing Sandbox Island Card */}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-cyan-400/45 bg-gradient-to-r from-cyan-950/45 via-stone-900/90 to-amber-950/35 p-5 shadow-lg shadow-cyan-500/10 sm:flex-row sm:items-center">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-cyan-300 uppercase">
-              <FlaskConical className="h-3 w-3" />
-              SANDBOX · Không ảnh hưởng lưu thật
-            </span>
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-              Mở sẵn · 0 KP
-            </span>
-          </div>
-          <h3 className="text-base font-extrabold text-cyan-100">
-            Đảo Test — Phòng Thử Nghiệm (4 Hang · 4 Đất · Radar · Bom)
-          </h3>
-          <p className="max-w-2xl text-xs leading-relaxed text-stone-300">
-            Trải nghiệm ngay cả 4 loại địa tầng cạnh nhau (Đất Bồi, Đất Nện, Đá Vôi Cổ, Đá Phong Ấn),
-            4 kho báu thử Radar 360°, hầm tối thử Đèn Pin, hố 4m thử Thang dây và tường đá thử Bom
-            Thường / Bom Địa Chấn với đầy đủ trang bị Lv.1–5.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => enterTestIsland()}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 text-xs font-extrabold text-stone-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-300 active:scale-[0.99]"
-        >
-          <FlaskConical className="h-4 w-4" />
-          Vào Đảo Test
-        </button>
-      </div>
-
-      {/* 3 Chapters Grid */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      {/* 3 Editorial Archaeological Chapter Cards with Real Heritage Artwork */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {CHAPTERS.map((chapter, idx) => {
           const isUnlocked = unlockedChapters.includes(chapter.id);
           const isActive = currentChapter === chapter.id;
@@ -141,143 +212,175 @@ export function IslandSelectView({ onBack }: IslandSelectViewProps) {
           const artifacts = ARTIFACTS_BY_CHAPTER[chapter.id];
           const discoveredCount = artifacts.filter((a) => Boolean(museum[a.id])).length;
           const gradeSCount = artifacts.filter((a) => museum[a.id]?.bestGrade === 'S').length;
+          const totalChests =
+            chapter.depthConfig.chestCounts.common_chest +
+            chapter.depthConfig.chestCounts.rare_chest +
+            chapter.depthConfig.chestCounts.royal_chest;
 
           return (
             <div
               key={chapter.id}
-              className={`flex flex-col justify-between rounded-2xl border p-5 transition ${
+              onMouseMove={handleCardSpotlight}
+              className={`heritage-stone-card flex flex-col justify-between overflow-hidden rounded-2xl ${
                 isActive
-                  ? 'border-amber-400/70 bg-amber-950/20 shadow-xl shadow-amber-500/10'
+                  ? 'ring-1 ring-[#D4A359]/75 shadow-[0_12px_36px_rgba(212,163,89,0.14)]'
                   : isUnlocked
-                    ? 'border-stone-700 bg-stone-900/80 hover:border-stone-500'
-                    : 'border-stone-800 bg-stone-950/60 opacity-90'
+                    ? 'hover:-translate-y-0.5'
+                    : 'opacity-90'
               }`}
             >
+              {/* Block 1: Full-Bleed Heritage Artwork Header with Directional Obsidian Scrim */}
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold tracking-wider text-amber-400 uppercase">
-                    Chương {idx + 1}
-                  </span>
-                  {isActive ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                      <Compass className="h-3 w-3" /> Đang chọn
+                <div className="relative h-[126px] w-full overflow-hidden border-b border-[#D4A359]/15">
+                  <img
+                    src={CHAPTER_ARTWORK[chapter.id]}
+                    alt={chapter.shortNameVi}
+                    className={`h-full w-full object-cover object-center transition-transform duration-500 ease-out ${
+                      isUnlocked ? 'opacity-85 hover:scale-[1.03]' : 'opacity-40 grayscale'
+                    }`}
+                  />
+                  {/* Directional obsidian scrim matching MainHubScreen.tsx */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(10,8,6,0.52) 0%, rgba(10,8,6,0.22) 38%, rgba(15,12,9,0.88) 82%, #0F0C09 100%), linear-gradient(90deg, rgba(10,8,6,0.45) 0%, transparent 55%)',
+                    }}
+                  />
+
+                  {/* Top status row */}
+                  <div className="absolute inset-x-4 top-3 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#FDE68A] drop-shadow-sm">
+                      Chương {idx + 1}
                     </span>
-                  ) : isUnlocked ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" /> Đã mở
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-stone-800 px-2.5 py-0.5 text-[10px] font-semibold text-stone-400">
-                      <Lock className="h-3 w-3" /> {chapter.unlockKp} KP
-                    </span>
-                  )}
+                    {isActive ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#D4A359]/55 bg-[#0A0806]/80 px-2.5 py-0.5 font-semibold text-[#FDE68A] backdrop-blur-sm">
+                        <Compass className="h-3 w-3 text-[#D4A359]" /> Đang chọn
+                      </span>
+                    ) : isUnlocked ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/40 bg-[#0A0806]/75 px-2.5 py-0.5 font-semibold text-[#5EEAD4] backdrop-blur-sm">
+                        <CheckCircle2 className="h-3 w-3" /> Đã mở
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-stone-700/80 bg-[#0A0806]/80 px-2.5 py-0.5 font-medium text-[#C8B9A6] tabular-nums backdrop-blur-sm">
+                        <Lock className="h-3 w-3 text-[#A89A89]" /> {chapter.unlockKp} KP
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Anchored monumental title & era */}
+                  <div className="absolute inset-x-4 bottom-2.5">
+                    <h2 className="font-heritage text-2xl leading-tight font-bold tracking-tight text-[#FEF6E4]">
+                      {chapter.shortNameVi}
+                    </h2>
+                    <p className="text-xs text-[#C8B9A6]">{chapter.eraSummaryVi}</p>
+                  </div>
                 </div>
 
-                <h3 className="mt-2 text-base font-extrabold text-stone-50">{chapter.nameVi}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-stone-400">
+                {/* Full untruncated chapter description */}
+                <p className="px-4 pt-3 text-[13px] leading-relaxed text-[#CFC3B4]">
                   {chapter.descriptionVi}
                 </p>
-
-                {/* 4-Strata Color Strip */}
-                <div className="mt-4">
-                  <div className="mb-1.5 text-[10px] font-semibold tracking-wide text-stone-500 uppercase">
-                    4 Tầng địa chất đặc trưng
-                  </div>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    <div
-                      className="h-3 rounded"
-                      style={{ backgroundColor: chapter.palette.alluvial_sand }}
-                      title="Đất bồi & Cát phủ"
-                    />
-                    <div
-                      className="h-3 rounded"
-                      style={{ backgroundColor: chapter.palette.rammed_earth }}
-                      title="Đất nện & Gạch vỡ"
-                    />
-                    <div
-                      className="h-3 rounded"
-                      style={{ backgroundColor: chapter.palette.ancient_limestone }}
-                      title="Đá vôi & Đá ong cổ"
-                    />
-                    <div
-                      className="h-3 rounded"
-                      style={{ backgroundColor: chapter.palette.sealed_monolith }}
-                      title="Đá Phong Ấn Cổ"
-                    />
-                  </div>
-                </div>
-
-                {/* Collection Progress */}
-                <div className="mt-4 space-y-2 rounded-xl border border-stone-800 bg-stone-950/70 p-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-stone-400">Bộ sưu tập</span>
-                    <span className="font-bold text-stone-100">
-                      {discoveredCount} / {artifacts.length} Cổ vật
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-800">
-                    <div
-                      className="h-full rounded-full bg-amber-400 transition-all"
-                      style={{ width: `${(discoveredCount / artifacts.length) * 100}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-amber-300/90">
-                    <span className="inline-flex items-center gap-1">
-                      <Award className="h-3.5 w-3.5" /> Trưng bày Hạng S
-                    </span>
-                    <span className="font-bold">{gradeSCount} / 8</span>
-                  </div>
-                </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="mt-5 space-y-2">
-                {isUnlocked ? (
-                  <>
-                    {isActive && (
-                      <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-center text-[11px] font-medium text-amber-200">
-                        Seed địa đạo hiện tại: <span className="font-mono font-bold">#{currentSiteSeed}</span>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleEnterIsland(chapter.id)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-stone-950 shadow transition hover:bg-amber-300 active:scale-[0.99]"
+              {/* Block 2 & 3: Strata Legend, Progress & Single Primary CTA */}
+              <div className="mt-3 flex flex-col gap-3 px-4 pb-4">
+                <div className="space-y-2.5 border-t border-[#D4A359]/16 pt-3">
+                  <div className="flex items-center justify-between text-xs text-[#A89A89] tabular-nums">
+                    <span>
+                      Hệ số thưởng{' '}
+                      <strong className="text-[#F5B951]">
+                        ×{chapter.dropRfMultiplier.toFixed(2).replace(/\.00$/, '.0')} RF
+                      </strong>
+                    </span>
+                    <span>{totalChests} rương ẩn</span>
+                  </div>
+
+                  {/* 4-Strata Color Ribbon + Compact 4-Strata Legend */}
+                  <div>
+                    <div
+                      className="grid grid-cols-4 gap-1"
+                      aria-label="4 tầng địa chất từ mềm đến cứng"
                     >
-                      <Pickaxe className="h-4 w-4" />
-                      Vào Đảo Khai Quật
-                    </button>
-                  </>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-[11px] text-stone-400">
-                      <span>Tiến độ mở khóa</span>
-                      <span>
-                        {Math.min(kp, chapter.unlockKp)} / {chapter.unlockKp} KP
+                      {STRATA_LEGEND.map((item) => (
+                        <div
+                          key={item.id}
+                          className="h-1.5 rounded-sm"
+                          style={{ backgroundColor: chapter.palette[item.id] }}
+                          title={`${STRATA[item.id].nameVi} (Đề xuất Cuốc ${item.levelLabel})`}
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-4 gap-1 text-[11px] leading-tight">
+                      {STRATA_LEGEND.map((item) => (
+                        <div
+                          key={item.id}
+                          className="min-w-0"
+                          title={`${STRATA[item.id].nameVi} — Cuốc ${item.levelLabel}`}
+                        >
+                          <div className="truncate font-medium text-[#C8B9A6]">
+                            {item.shortLabel}
+                          </div>
+                          <div className="text-[10px] text-[#8E8070] tabular-nums">
+                            {item.levelLabel}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Collection Progress */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="text-[#C8B9A6]">
+                        Bộ sưu tập:{' '}
+                        <strong className="text-[#FEF6E4]">
+                          {discoveredCount}/{artifacts.length}
+                        </strong>{' '}
+                        cổ vật
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#5EEAD4]">
+                        <Award className="h-3.5 w-3.5 text-[#D4A359]" /> {gradeSCount} Hạng S
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-800">
+                    <div className="h-[3px] w-full overflow-hidden rounded-full bg-stone-800/90">
                       <div
-                        className="h-full rounded-full bg-sky-400 transition-all"
-                        style={{
-                          width: `${Math.min(100, (kp / Math.max(1, chapter.unlockKp)) * 100)}%`,
-                        }}
+                        className="h-full rounded-full bg-[#D4A359] transition-[width] duration-300"
+                        style={{ width: `${(discoveredCount / artifacts.length) * 100}%` }}
                       />
                     </div>
-                    <button
-                      type="button"
-                      disabled={!canUnlock}
-                      onClick={() => handleUnlock(chapter.id, chapter.nameVi)}
-                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                        canUnlock
-                          ? 'bg-sky-400 text-stone-950 hover:bg-sky-300'
-                          : 'cursor-not-allowed bg-stone-800 text-stone-500'
-                      }`}
-                    >
-                      {canUnlock ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                      {canUnlock ? 'Mở Khóa Chương' : `Cần thêm ${chapter.unlockKp - kp} KP`}
-                    </button>
                   </div>
+                </div>
+
+                {/* Single Clear Action per Chapter */}
+                {isUnlocked ? (
+                  <button
+                    type="button"
+                    onClick={() => handleEnterIsland(chapter.id)}
+                    className={`bronze-sheen inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE68A] active:scale-[0.98] ${
+                      isActive
+                        ? 'border border-[#FDE68A]/65 bg-gradient-to-r from-[#C28E36] via-[#E8AD3E] to-[#C98720] text-[#0A0806] shadow-[0_8px_24px_rgba(212,163,89,0.28)] transition-[transform,filter] hover:brightness-110'
+                        : 'border border-[#D4A359]/35 bg-[#19130D] text-[#FDE68A] transition-[transform,color,background-color,border-color] hover:border-[#D4A359]/65 hover:bg-[#231A12]'
+                    }`}
+                  >
+                    <Pickaxe className="h-4 w-4" />
+                    {isActive ? 'Tiếp tục khai quật' : 'Chọn đảo này'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!canUnlock}
+                    onClick={() => handleUnlock(chapter.id, chapter.nameVi)}
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold tabular-nums transition-colors duration-200 ${
+                      canUnlock
+                        ? 'border border-[#5EEAD4]/60 bg-[#2DD4BF] text-[#0A0806] hover:bg-[#5EEAD4]'
+                        : 'cursor-not-allowed border border-stone-800 bg-[#120E0B] text-[#7D7164]'
+                    }`}
+                  >
+                    {canUnlock ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                    {canUnlock ? 'Mở khóa di chỉ' : `Cần thêm ${chapter.unlockKp - kp} KP`}
+                  </button>
                 )}
               </div>
             </div>
@@ -285,24 +388,29 @@ export function IslandSelectView({ onBack }: IslandSelectViewProps) {
         })}
       </div>
 
-      {/* Procedural New Seed Card */}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-stone-800 bg-stone-900/80 p-5 sm:flex-row sm:items-center">
-        <div>
-          <h3 className="text-sm font-bold text-amber-100">
-            Tạo địa đạo mới (Mở Khu Khai Quật Mới)
-          </h3>
-          <p className="mt-1 text-xs text-stone-400">
-            Sinh một hệ thống hang Smooth Voxel hoàn toàn mới với 16–17 Rương Cổ Vật mới cho Chương
-            đang chọn. Giữ nguyên 100% RF, KP, trang bị, Ba lô Rương và Bảo Tàng của bạn.
-          </p>
+      {/* Compact Editorial Sandbox Test Island Banner */}
+      <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-[#2DD4BF]/25 bg-gradient-to-r from-[#0B1917]/92 via-[#0E1412]/90 to-[#0F0C09]/92 px-5 py-3 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#112623] text-[#2DD4BF]">
+            <FlaskConical className="h-5 w-5" />
+          </span>
+          <div>
+            <h3 className="font-heritage text-xl leading-tight font-bold text-[#ECFDF5]">
+              Đảo Test — 4 hang địa chất, Radar 360° &amp; thử Bom
+            </h3>
+            <p className="text-xs text-[#8BB3AC]">
+              Phòng thử nghiệm Sandbox tách biệt · Thử mọi cấp Cuốc và thuốc nổ, không ảnh hưởng dữ liệu thật.
+            </p>
+          </div>
         </div>
+
         <button
           type="button"
-          onClick={handleNewSeed}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
+          onClick={() => enterTestIsland()}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#99F6E4]/50 bg-[#2DD4BF] px-5 py-2 text-sm font-bold text-[#0A0806] transition-colors duration-200 hover:bg-[#5EEAD4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#99F6E4] active:scale-[0.98]"
         >
-          <RefreshCw className="h-4 w-4" />
-          Tạo địa đạo mới
+          <FlaskConical className="h-4 w-4" />
+          Vào Đảo Test
         </button>
       </div>
     </div>

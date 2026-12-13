@@ -33,6 +33,8 @@ import type {
   ConsumablesInventory,
   EquipmentLevel,
   EquipmentState,
+  ExpeditionChestRecord,
+  ExpeditionSummary,
   MuseumEntry,
   PlayerProgress,
   QualityGrade,
@@ -48,7 +50,7 @@ import {
 export const SAVE_STORAGE_KEY = 'geovault_save_v1';
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
 
-export type AppScreen = 'auth' | 'hub' | 'island' | 'museum_3d';
+export type AppScreen = 'landing' | 'auth' | 'hub' | 'island' | 'museum_3d' | 'audio_studio';
 export type HubSection = 'home' | 'islands' | 'warehouse' | 'museum';
 
 export interface StorageAdapter {
@@ -70,6 +72,16 @@ export interface DropToast {
   rf: number;
   kp: number;
   kind: 'coin' | 'shard';
+  atMs: number;
+}
+
+export interface ExtractedChestBanner {
+  tier: ChestTier;
+  grade: QualityGrade;
+  integrity: number;
+  chapterId: ChapterId;
+  bagCount: number;
+  maxBagSlots: number;
   atMs: number;
 }
 
@@ -102,6 +114,16 @@ export interface CoopSliceState {
   lastAwardBanner: CoopAwardBanner | null;
 }
 
+export interface ActiveExpeditionStats {
+  chapterId: ChapterId;
+  siteSeed: number;
+  startedAt: number;
+  maxDepthM: number;
+  voxelsCarved: number;
+  rfEarned: number;
+  chestsExtracted: ExpeditionChestRecord[];
+}
+
 export interface GameStoreState extends PlayerProgress {
   answeredQuizIds: string[];
   displayName: string;
@@ -111,6 +133,7 @@ export interface GameStoreState extends PlayerProgress {
   // Transient HUD/session state (not persisted)
   appScreen: AppScreen;
   hubSection: HubSection;
+  showHubIntro: boolean;
   isTestIsland: boolean;
   savedRealProgressSnapshot: PlayerProgress | null;
   activeTool: ActiveToolId;
@@ -125,13 +148,22 @@ export interface GameStoreState extends PlayerProgress {
   digProgress: number;
   bufferBannerUntilMs: number;
   lastDropToast: DropToast | null;
+  lastExtractedChestBanner: ExtractedChestBanner | null;
   lastRadarScan: RadarScanResult | null;
   retreatHoldProgress: number; // 0..1
+  activeExpedition: ActiveExpeditionStats | null;
+  lastExpeditionSummary: ExpeditionSummary | null;
 
   // Navigation & Account Switching Actions
   setAppScreen(screen: AppScreen): void;
   setHubSection(section: HubSection): void;
+  setShowHubIntro(show: boolean): void;
   switchActiveUser(userId: string | null, displayName?: string): boolean;
+
+  // Expedition Stats Actions (Track A ephemeral session tracking)
+  recordExpeditionDig(depthM: number): void;
+  updateExpeditionMaxDepth(depthM: number): void;
+  dismissExpeditionSummary(): void;
 
   // Testing Sandbox Island (Đảo Test) Actions
   enterTestIsland(): void;
@@ -156,6 +188,7 @@ export interface GameStoreState extends PlayerProgress {
   setLastRadarScan(scan: RadarScanResult | null): void;
   triggerBufferBanner(durationMs?: number, nowMs?: number): void;
   setLastDropToast(toast: DropToast | null): void;
+  clearExtractedChestBanner(): void;
   setEquipmentDurability(durability: number): void;
   setFlashlightBattery(battery: number): void;
 
@@ -539,6 +572,22 @@ const DEFAULT_COOP_STATE: CoopSliceState = {
   lastAwardBanner: null,
 };
 
+function createActiveExpedition(
+  chapterId: ChapterId,
+  siteSeed: number,
+  startedAt = Date.now(),
+): ActiveExpeditionStats {
+  return {
+    chapterId,
+    siteSeed,
+    startedAt,
+    maxDepthM: 0,
+    voxelsCarved: 0,
+    rfEarned: 0,
+    chestsExtracted: [],
+  };
+}
+
 function createInitialSessionState(seed?: number) {
   return {
     ...createDefaultProgress(seed),
@@ -546,8 +595,9 @@ function createInitialSessionState(seed?: number) {
     displayName: 'Nhà Khảo Cổ',
     pendingCampChests: [] as UnopenedChestItem[],
     coop: { ...DEFAULT_COOP_STATE },
-    appScreen: 'auth' as AppScreen,
+    appScreen: 'landing' as AppScreen,
     hubSection: 'home' as HubSection,
+    showHubIntro: false,
     isTestIsland: false,
     savedRealProgressSnapshot: null as PlayerProgress | null,
     activeTool: 'pickaxe' as ActiveToolId,
@@ -562,8 +612,11 @@ function createInitialSessionState(seed?: number) {
     digProgress: 0,
     bufferBannerUntilMs: 0,
     lastDropToast: null as DropToast | null,
+    lastExtractedChestBanner: null as ExtractedChestBanner | null,
     lastRadarScan: null as RadarScanResult | null,
     retreatHoldProgress: 0,
+    activeExpedition: null as ActiveExpeditionStats | null,
+    lastExpeditionSummary: null as ExpeditionSummary | null,
   };
 }
 
@@ -573,10 +626,62 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   ...createInitialSessionState(),
 
   setAppScreen(screen) {
-    if (screen !== 'island' && get().isTestIsland) {
+    const prev = get();
+    if (screen !== 'island' && prev.isTestIsland) {
       get().exitTestIsland();
       if (screen === 'hub') return;
     }
+
+    const current = get();
+    let nextActiveExpedition: ActiveExpeditionStats | null = current.activeExpedition;
+    let nextLastSummary: ExpeditionSummary | null = current.lastExpeditionSummary;
+
+    if (screen === 'island') {
+      if (!current.isTestIsland) {
+        nextActiveExpedition = createActiveExpedition(
+          current.currentChapter,
+          current.currentSiteSeed,
+        );
+        nextLastSummary = null;
+      } else {
+        nextActiveExpedition = null;
+      }
+    } else if (screen === 'hub') {
+      if (prev.appScreen === 'island' && !prev.isTestIsland && prev.activeExpedition) {
+        const exp = prev.activeExpedition;
+        const hasActivity =
+          exp.voxelsCarved > 0 ||
+          exp.rfEarned > 0 ||
+          exp.chestsExtracted.length > 0 ||
+          exp.maxDepthM >= 3;
+
+        if (hasActivity) {
+          const maxDur = getPickaxeTier(prev.equipment.pickaxeLevel).maxDurability;
+          const pickaxeDurabilityEndPct = Math.max(
+            0,
+            Math.min(100, Math.round((prev.equipment.pickaxeDurability / maxDur) * 100)),
+          );
+          nextLastSummary = {
+            chapterId: exp.chapterId,
+            siteSeed: exp.siteSeed,
+            startedAt: exp.startedAt,
+            durationSec: Math.max(0, Math.round((Date.now() - exp.startedAt) / 1000)),
+            maxDepthM: exp.maxDepthM,
+            voxelsCarved: exp.voxelsCarved,
+            rfEarned: exp.rfEarned,
+            chestsExtracted: exp.chestsExtracted.map((c) => ({ ...c })),
+            pickaxeDurabilityEndPct,
+          };
+        } else {
+          nextLastSummary = null;
+        }
+      }
+      nextActiveExpedition = null;
+    } else {
+      nextActiveExpedition = null;
+      nextLastSummary = null;
+    }
+
     set({
       appScreen: screen,
       activeModal: null,
@@ -585,7 +690,45 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       digProgress: 0,
       retreatHoldProgress: 0,
       crosshairTarget: DEFAULT_CROSSHAIR_TARGET,
+      activeExpedition: nextActiveExpedition,
+      lastExpeditionSummary: nextLastSummary,
     });
+  },
+
+  recordExpeditionDig(depthM) {
+    const state = get();
+    if (state.isTestIsland || state.appScreen !== 'island') return;
+    const cleanDepth = Number.isFinite(depthM) ? Math.max(0, Math.round(depthM)) : 0;
+    const exp =
+      state.activeExpedition ??
+      createActiveExpedition(state.currentChapter, state.currentSiteSeed);
+    set({
+      activeExpedition: {
+        ...exp,
+        voxelsCarved: exp.voxelsCarved + 1,
+        maxDepthM: Math.max(exp.maxDepthM, cleanDepth),
+      },
+    });
+  },
+
+  updateExpeditionMaxDepth(depthM) {
+    const state = get();
+    if (state.isTestIsland || state.appScreen !== 'island') return;
+    const cleanDepth = Number.isFinite(depthM) ? Math.max(0, Math.round(depthM)) : 0;
+    const exp =
+      state.activeExpedition ??
+      createActiveExpedition(state.currentChapter, state.currentSiteSeed);
+    if (cleanDepth <= exp.maxDepthM) return;
+    set({
+      activeExpedition: {
+        ...exp,
+        maxDepthM: cleanDepth,
+      },
+    });
+  },
+
+  dismissExpeditionSummary() {
+    set({ lastExpeditionSummary: null });
   },
 
   setHubSection(section) {
@@ -594,6 +737,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       activeModal: null,
       inspectedArtifactId: null,
     });
+  },
+
+  setShowHubIntro(show) {
+    set({ showHubIntro: show });
   },
 
   enterTestIsland() {
@@ -625,6 +772,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       digProgress: 0,
       retreatHoldProgress: 0,
       crosshairTarget: DEFAULT_CROSSHAIR_TARGET,
+      activeExpedition: null,
+      lastExpeditionSummary: null,
     });
   },
 
@@ -646,6 +795,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         digProgress: 0,
         retreatHoldProgress: 0,
         crosshairTarget: DEFAULT_CROSSHAIR_TARGET,
+        activeExpedition: null,
+        lastExpeditionSummary: null,
       });
     } else {
       worldRuntime.isTestIsland = false;
@@ -660,6 +811,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         digProgress: 0,
         retreatHoldProgress: 0,
         crosshairTarget: DEFAULT_CROSSHAIR_TARGET,
+        activeExpedition: null,
+        lastExpeditionSummary: null,
       });
     }
   },
@@ -735,7 +888,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   switchActiveUser(userId, displayName) {
-    set({ isTestIsland: false, savedRealProgressSnapshot: null });
+    set({
+      isTestIsland: false,
+      savedRealProgressSnapshot: null,
+      activeExpedition: null,
+      lastExpeditionSummary: null,
+    });
     setActiveUserSaveKey(userId);
     const loaded = get().loadFromLocalStorage();
     const cleanName = displayName?.trim().slice(0, 24);
@@ -852,6 +1010,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({ lastDropToast: toast });
   },
 
+  clearExtractedChestBanner() {
+    set({ lastExtractedChestBanner: null });
+  },
+
   setEquipmentDurability(durability) {
     set((s) => {
       const maxDur = getPickaxeTier(s.equipment.pickaxeLevel).maxDurability;
@@ -877,10 +1039,20 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const addRf = Math.max(0, Math.floor(rf));
     const addKp = Math.max(0, Math.floor(kp));
     if (addRf === 0 && addKp === 0) return;
-    set((s) => ({
-      rf: s.rf + addRf,
-      kp: s.kp + addKp,
-    }));
+    set((s) => {
+      const shouldTrackExpedition = addRf > 0 && s.appScreen === 'island' && !s.isTestIsland;
+      const nextExp = shouldTrackExpedition
+        ? {
+            ...(s.activeExpedition ?? createActiveExpedition(s.currentChapter, s.currentSiteSeed)),
+            rfEarned: (s.activeExpedition?.rfEarned ?? 0) + addRf,
+          }
+        : s.activeExpedition;
+      return {
+        rf: s.rf + addRf,
+        kp: s.kp + addKp,
+        activeExpedition: nextExp,
+      };
+    });
   },
 
   getPickaxeRepairCost() {
@@ -1071,12 +1243,34 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const state = get();
     const capacity = getBackpackTier(state.equipment.backpackLevel).chestSlots;
     if (state.chestBag.length >= capacity) return false;
+    const nextBag = [...state.chestBag, item];
+    const shouldTrackExpedition = state.appScreen === 'island' && !state.isTestIsland;
+    const nextExp = shouldTrackExpedition
+      ? {
+          ...(state.activeExpedition ??
+            createActiveExpedition(state.currentChapter, state.currentSiteSeed)),
+          chestsExtracted: [
+            ...(state.activeExpedition?.chestsExtracted ?? []),
+            { tier: item.tier, grade: item.grade },
+          ],
+        }
+      : state.activeExpedition;
     set({
-      chestBag: [...state.chestBag, item],
+      chestBag: nextBag,
+      activeExpedition: nextExp,
       hintedChestId:
         state.hintedChestId && item.uid.includes(state.hintedChestId)
           ? null
           : state.hintedChestId,
+      lastExtractedChestBanner: {
+        tier: item.tier,
+        grade: item.grade,
+        integrity: item.integrity,
+        chapterId: item.chapterId,
+        bagCount: nextBag.length,
+        maxBagSlots: capacity,
+        atMs: Date.now(),
+      },
     });
     get().saveToLocalStorage();
     return true;
@@ -1239,10 +1433,32 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const state = get();
     const capacity = getBackpackTier(state.equipment.backpackLevel).chestSlots;
     const queuedToCamp = state.chestBag.length >= capacity;
+    const shouldTrackExpedition = state.appScreen === 'island' && !state.isTestIsland;
+    const nextExp = shouldTrackExpedition
+      ? {
+          ...(state.activeExpedition ??
+            createActiveExpedition(state.currentChapter, state.currentSiteSeed)),
+          chestsExtracted: [
+            ...(state.activeExpedition?.chestsExtracted ?? []),
+            { tier: item.tier, grade: item.grade },
+          ],
+        }
+      : state.activeExpedition;
 
+    const nowMs = Date.now();
     if (queuedToCamp) {
       set({
         pendingCampChests: [...state.pendingCampChests, item],
+        activeExpedition: nextExp,
+        lastExtractedChestBanner: {
+          tier: item.tier,
+          grade: item.grade,
+          integrity: item.integrity,
+          chapterId: item.chapterId,
+          bagCount: state.chestBag.length,
+          maxBagSlots: capacity,
+          atMs: nowMs,
+        },
         coop: {
           ...state.coop,
           lastAwardBanner: {
@@ -1250,13 +1466,24 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
             tier: item.tier,
             grade: item.grade,
             queuedToCamp: true,
-            atMs: Date.now(),
+            atMs: nowMs,
           },
         },
       });
     } else {
+      const nextBag = [...state.chestBag, item];
       set({
-        chestBag: [...state.chestBag, item],
+        chestBag: nextBag,
+        activeExpedition: nextExp,
+        lastExtractedChestBanner: {
+          tier: item.tier,
+          grade: item.grade,
+          integrity: item.integrity,
+          chapterId: item.chapterId,
+          bagCount: nextBag.length,
+          maxBagSlots: capacity,
+          atMs: nowMs,
+        },
         coop: {
           ...state.coop,
           lastAwardBanner: {
@@ -1264,7 +1491,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
             tier: item.tier,
             grade: item.grade,
             queuedToCamp: false,
-            atMs: Date.now(),
+            atMs: nowMs,
           },
         },
       });

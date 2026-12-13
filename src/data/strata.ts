@@ -121,16 +121,16 @@ export const STRATA: Record<StratumId, StratumDef> = {
   bedrock: {
     id: 'bedrock',
     numericId: 6,
-    nameVi: 'Đá gốc nguyên sinh',
-    color: '#1C1917',
+    nameVi: 'Đá Đen Nền Đảo',
+    color: '#101216',
     hardness: Infinity,
     recLv: 99,
     spark: true,
-    strongSpark: false,
+    strongSpark: true,
     breakableByPickaxe: false,
     requiresTrowel: false,
     rfDropScale: 0,
-    descriptionVi: 'Tầng đá đen đặc không thể phá ở đáy bản đồ di chỉ.',
+    descriptionVi: 'Tầng đá đen bazan nền đảo không thể phá ở đáy và vành đai ngoài chân núi.',
   },
 };
 

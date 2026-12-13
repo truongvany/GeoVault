@@ -460,8 +460,9 @@ describe('M6 — WebGL2 / Track guardrail static audit (src/scene, src/ui, src/s
     expect(vw).toMatch(/aStratumWeights/);
   });
 
-  it('has no bare useGameStore() subscription in src/ui', () => {
-    for (const f of collect(join(root, 'ui'), ['.tsx'])) {
+  it('has no bare useGameStore() subscription in src/ui or src/App.tsx', () => {
+    const uiFiles = [...collect(join(root, 'ui'), ['.tsx']), join(root, 'App.tsx')];
+    for (const f of uiFiles) {
       expect(strip(readFileSync(f, 'utf8')), f).not.toMatch(/useGameStore\(\s*\)/);
     }
   });
@@ -474,5 +475,79 @@ describe('M6 — WebGL2 / Track guardrail static audit (src/scene, src/ui, src/s
       expect(code, f).not.toMatch(/from\s+['"](three|@react-three\/[^'"]+)['"]/);
       expect(code, f).not.toMatch(/\bwindow\b|\bdocument\b/);
     }
+  });
+});
+
+describe('T7.5 — Heritage Landing -> Auth -> Hub transitions & showHubIntro', () => {
+  let mem: ReturnType<typeof createMemoryStorage>;
+
+  beforeEach(() => {
+    mem = createMemoryStorage();
+    setStorageAdapter(mem.adapter);
+    setAuthStorageAdapter(mem.adapter);
+    setAuthApiBaseUrl('');
+    setActiveUserSaveKey(null);
+    useAuthStore.setState({ user: null, loading: false, error: null });
+    useGameStore.setState({
+      appScreen: 'landing',
+      hubSection: 'home',
+      showHubIntro: false,
+      activeModal: null,
+      uiMode: 'modal',
+    });
+  });
+
+  afterEach(() => {
+    setActiveUserSaveKey(null);
+  });
+
+  it('transitions cleanly through landing -> auth -> hub -> island -> museum_3d -> landing with proper uiMode', () => {
+    const gs = useGameStore.getState;
+    expect(gs().appScreen).toBe('landing');
+    expect(gs().showHubIntro).toBe(false);
+
+    // Landing CTA -> Auth
+    gs().setAppScreen('auth');
+    expect(gs().appScreen).toBe('auth');
+    expect(gs().uiMode).toBe('modal');
+    expect(gs().activeModal).toBeNull();
+
+    // Auth success -> Hub + 2.2s Bronze Drum Intro
+    gs().setAppScreen('hub');
+    gs().setShowHubIntro(true);
+    expect(gs().appScreen).toBe('hub');
+    expect(gs().uiMode).toBe('modal');
+    expect(gs().showHubIntro).toBe(true);
+
+    // Intro auto-dismiss or Skip button
+    gs().setShowHubIntro(false);
+    expect(gs().showHubIntro).toBe(false);
+
+    // Enter Island & 3D Museum -> exploring mode
+    gs().setAppScreen('island');
+    expect(gs().appScreen).toBe('island');
+    expect(gs().uiMode).toBe('exploring');
+
+    gs().setAppScreen('museum_3d');
+    expect(gs().appScreen).toBe('museum_3d');
+    expect(gs().uiMode).toBe('exploring');
+
+    // Return to Landing
+    gs().setAppScreen('landing');
+    expect(gs().appScreen).toBe('landing');
+    expect(gs().uiMode).toBe('modal');
+  });
+
+  it('keeps showHubIntro false when restoreSession() resumes a logged-in user on reload', async () => {
+    const res = await useAuthStore.getState().register('heritage_user', 'pass1234');
+    expect(res.ok).toBe(true);
+    expect(useGameStore.getState().appScreen).toBe('hub');
+
+    // Simulate reload: reset appScreen & showHubIntro, then call restoreSession()
+    useGameStore.setState({ appScreen: 'landing', showHubIntro: false });
+    const restored = useAuthStore.getState().restoreSession();
+    expect(restored?.username).toBe('heritage_user');
+    expect(useGameStore.getState().appScreen).toBe('hub');
+    expect(useGameStore.getState().showHubIntro).toBe(false);
   });
 });

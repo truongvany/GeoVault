@@ -43,6 +43,7 @@ export interface AuthStoreState {
   loginAsGuest(): AuthResult;
   logout(): void;
   restoreSession(): AuthUser | null;
+  updateDisplayName(newDisplayName: string): AuthResult;
   clearError(): void;
 }
 
@@ -520,5 +521,34 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
     gameStore.setAppScreen('hub');
     set({ user: session, error: null });
     return session;
+  },
+
+  updateDisplayName(newDisplayName) {
+    const clean = newDisplayName.trim().slice(0, 24);
+    if (clean.length < 2) {
+      return { ok: false, error: 'Tên hiển thị phải dài từ 2 đến 24 ký tự.' };
+    }
+    const current = readSession();
+    const gameStore = useGameStore.getState();
+    gameStore.setDisplayName(clean);
+
+    if (!current) {
+      return { ok: true };
+    }
+
+    const updatedUser: AuthUser = { ...current, displayName: clean };
+    writeSession(updatedUser);
+
+    if (!updatedUser.isGuest) {
+      const accounts = readLocalAccounts();
+      const idx = accounts.findIndex((a) => a.userId === updatedUser.userId);
+      if (idx >= 0) {
+        accounts[idx] = { ...accounts[idx], displayName: clean };
+        writeLocalAccounts(accounts);
+      }
+    }
+
+    set({ user: updatedUser, error: null });
+    return { ok: true, user: updatedUser };
   },
 }));

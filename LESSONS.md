@@ -46,3 +46,9 @@ Ghi nhận các lỗi thực tế, bẫy thiết kế hoặc bẫy hiệu năng 
 - **Nguyên nhân gốc:** Nhầm lẫn vai trò giữa địa hình biến dạng động (Dynamic Voxel) và vật thể trưng bày tĩnh (Static Hero Assets).
 - **Giải pháp:** Địa hình hang đá giữ 100% Smooth Voxel Three.js; dùng `mcp-for-blender` chỉ cho 24 Cổ vật, 3 bậc Rương, Công cụ cầm tay và đạo cụ Trại, đi qua loader **GLB-first + Procedural Fallback**.
 - **Quy tắc rút ra:** Game phải luôn chạy đầy đủ 100% chức năng kể cả khi thư mục `public/models/` đang trống.
+
+### L007 — [Audio / Runtime] Đệ quy đồng bộ vô hạn khi `loadAudioBuffer` gọi ngược `unlockAudio` (2026-12-13)
+- **Vấn đề:** Khi chạy trên trình duyệt thật, `musicEngine.ts:65` gây `RangeError: Maximum call stack size exceeded` và bắn bão `40+` request `GET /audio/bgm_*.mp3` dẫn đến `net::ERR_INSUFFICIENT_RESOURCES`, nhưng unit test Node không phát hiện được do không có `AudioContext`.
+- **Nguyên nhân gốc:** Trong JavaScript, phần thân trước `await` đầu tiên của một `async IIFE` chạy **đồng bộ** trước khi dòng `this.loadingUrls.set(url, promise)` phía sau kịp thực thi. Khi `syncResumePending()` → `startSceneTrack()` → `loadAudioBuffer()` gọi `soundSynth.unlockAudio()`, sự kiện `onAudioUnlocked` kích hoạt ngược lại `syncResumePending()` ngay trong cùng call stack.
+- **Giải pháp:** Tuyệt đối không gọi `unlockAudio()` ngược từ bên trong hàm tải buffer của subscriber; luôn gán khóa chống trùng lặp (`loadingUrls` / `pendingStart`) trước bất kỳ lời gọi nào có thể kích hoạt callback đồng bộ, và viết unit test mô phỏng `onAudioUnlocked` đồng bộ.
+- **Quy tắc rút ra:** Mọi luồng Web Audio phải kiểm thử trên trình duyệt thật (console + network tab), không chỉ dựa vào Node unit tests.

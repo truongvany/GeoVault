@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+:root {
+  --gv-obsidian: #0b0907;
+  --gv-slate: #17120e;
+  --gv-bronze: #d4a359;
+  --gv-bronze-deep: #8c6226;
+  --gv-amber: #f59e0b;
+  --gv-jade: #2dd4bf;
+  --gv-verdigris: #2b5b4e;
+}
+
 html,
 body,
 #root {
@@ -8,4 +18,205 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  background-color: var(--gv-obsidian);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.font-heritage {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+
+/* ============================================================================ */
+/* ANTI-PLASTIC CARVED OBSIDIAN & ENGRAVED BRONZE UTILITIES (Heritage Craft)    */
+/* ============================================================================ */
+
+.heritage-stone-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      280px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(212, 163, 89, 0.14),
+      transparent 65%
+    ),
+    linear-gradient(165deg, rgba(28, 21, 16, 0.94) 0%, rgba(16, 12, 9, 0.97) 58%, rgba(11, 9, 7, 0.99) 100%);
+  border: 1px solid rgba(212, 163, 89, 0.28);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 163, 89, 0.1),
+    inset 0 1px 0 rgba(254, 243, 199, 0.14),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.45),
+    0 20px 52px rgba(0, 0, 0, 0.65);
+  transition:
+    border-color 240ms ease,
+    box-shadow 240ms ease,
+    transform 240ms ease;
+}
+
+.heritage-stone-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+.heritage-stone-card:hover {
+  border-color: rgba(212, 163, 89, 0.58);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 163, 89, 0.2),
+    inset 0 1px 0 rgba(254, 243, 199, 0.22),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.4),
+    0 24px 60px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(212, 163, 89, 0.14);
+}
+
+/* Engraved bronze corner filigree brackets */
+.corner-filigree {
+  background-image:
+    linear-gradient(to right, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to bottom, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to left, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to bottom, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to right, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to top, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to left, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7)),
+    linear-gradient(to top, rgba(212, 163, 89, 0.7), rgba(212, 163, 89, 0.7));
+  background-repeat: no-repeat;
+  background-size:
+    14px 1.5px,
+    1.5px 14px,
+    14px 1.5px,
+    1.5px 14px,
+    14px 1.5px,
+    1.5px 14px,
+    14px 1.5px,
+    1.5px 14px;
+  background-position:
+    10px 10px,
+    10px 10px,
+    calc(100% - 10px) 10px,
+    calc(100% - 10px) 10px,
+    10px calc(100% - 10px),
+    10px calc(100% - 10px),
+    calc(100% - 10px) calc(100% - 10px),
+    calc(100% - 10px) calc(100% - 10px);
+}
+
+/* Diagonal metallic bronze hover sheen */
+.bronze-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.bronze-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -20% -60%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgba(254, 243, 199, 0.24) 47%,
+    rgba(212, 163, 89, 0.16) 53%,
+    transparent 66%
+  );
+  transform: translate3d(-70%, 0, 0);
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.bronze-sheen:hover::after {
+  transform: translate3d(70%, 0, 0);
+}
+
+/* ============================================================================ */
+/* GPU-COMPOSITED ANIMATIONS                                                    */
+/* ============================================================================ */
+
+@keyframes spin-drum {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spin-drum-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes dust-float {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate3d(18px, -48px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes drum-flare {
+  0% {
+    transform: scale(0.76) rotate(-14deg);
+    opacity: 0;
+  }
+  32% {
+    transform: scale(1.03) rotate(4deg);
+    opacity: 1;
+  }
+  78% {
+    transform: scale(1) rotate(12deg);
+    opacity: 0.96;
+  }
+  100% {
+    transform: scale(1.12) rotate(18deg);
+    opacity: 0;
+  }
+}
+
+.animate-spin-drum {
+  animation: spin-drum 120s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-drum-reverse {
+  animation: spin-drum-reverse 160s linear infinite;
+  will-change: transform;
+}
+
+.animate-dust-float {
+  animation: dust-float var(--dust-dur, 12s) ease-in-out var(--dust-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-drum-flare {
+  animation: drum-flare 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin-drum,
+  .animate-spin-drum-reverse,
+  .animate-dust-float,
+  .animate-drum-flare {
+    animation: none !important;
+  }
+  .bronze-sheen::after {
+    display: none;
+  }
 }

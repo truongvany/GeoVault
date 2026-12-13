@@ -156,19 +156,21 @@ describe('T1.6 — FPS Smooth-Voxel Physics, Auto-Step & Ladders (fpsPhysics.ts)
     expect(stateB.position[2]).toBeLessThan(35.0);
   });
 
-  it('walks smoothly down AND back up the generated site entrance ramp', () => {
+  it('walks smoothly from South foothill spawn up onto the broad mountain slope AND back down', () => {
     const site = generateSite('dong_son', 1001);
     let state = createInitialPhysicsState(site.spawnPoint);
-    state.yaw = Math.PI; // +Z toward entrance shaft
+    state.yaw = 0; // Facing North (-Z) straight toward the broad mountain slope
 
-    // Settle on plateau
+    // Settle on South foothill landing pad
     for (let i = 0; i < 20; i++) {
       state = stepFpsPhysics(state, IDLE_INPUT, 1 / 60, site.world, [], site.spawnPoint).state;
     }
-    const campY = state.position[1];
+    const startY = state.position[1];
+    const startZ = state.position[2];
+    expect(state.grounded).toBe(true);
 
-    // Walk down ramp into cavern (~6s)
-    for (let i = 0; i < 360; i++) {
+    // Walk North up the gentle lower mountain slope (~4s)
+    for (let i = 0; i < 240; i++) {
       state = stepFpsPhysics(
         state,
         { ...IDLE_INPUT, forward: 1 },
@@ -178,13 +180,12 @@ describe('T1.6 — FPS Smooth-Voxel Physics, Auto-Step & Ladders (fpsPhysics.ts)
         site.spawnPoint,
       ).state;
     }
-    const bottomY = state.position[1];
-    expect(state.position[2]).toBeGreaterThan(45);
-    expect(campY - bottomY).toBeGreaterThan(8.0);
+    expect(startZ - state.position[2]).toBeGreaterThan(7.5);
+    expect(state.position[1]).toBeGreaterThan(startY + 1.0);
 
-    // Turn around and walk back up to camp plateau
-    state.yaw = 0; // -Z back toward camp
-    for (let i = 0; i < 420; i++) {
+    // Turn around and walk South (+Z) back down to the foothill landing pad
+    state.yaw = Math.PI;
+    for (let i = 0; i < 260; i++) {
       state = stepFpsPhysics(
         state,
         { ...IDLE_INPUT, forward: 1 },
@@ -194,7 +195,8 @@ describe('T1.6 — FPS Smooth-Voxel Physics, Auto-Step & Ladders (fpsPhysics.ts)
         site.spawnPoint,
       ).state;
     }
-    expect(state.position[1]).toBeGreaterThan(site.surfaceY - 0.5);
+    expect(state.position[2]).toBeGreaterThan(52.0);
+    expect(state.position[1]).toBeLessThan(site.surfaceY + 1.2);
   });
 
   it('attaches to PlacedLadder (heightM = 3.0m) and climbs up and down smoothly', () => {

@@ -446,3 +446,20 @@ export interface DropTablesConfig {
   chestTiers: Record<ChestTier, ChestTierDropTable>;
   rarityRewards: Record<ArtifactRarity, RarityRewardDef>;
 }
+
+export interface ExpeditionChestRecord {
+  tier: ChestTier;
+  grade: QualityGrade;
+}
+
+export interface ExpeditionSummary {
+  chapterId: ChapterId;
+  siteSeed: number;
+  startedAt: number;
+  durationSec: number;
+  maxDepthM: number;
+  voxelsCarved: number;
+  rfEarned: number;
+  chestsExtracted: ExpeditionChestRecord[];
+  pickaxeDurabilityEndPct: number;
+}

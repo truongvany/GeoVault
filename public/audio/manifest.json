@@ -1,0 +1,70 @@
+{
+  "bgm": {
+    "hub": {
+      "url": "/audio/bgm_hub.mp3",
+      "bytes": 874102,
+      "durationSec": 43.64
+    },
+    "dong_son": {
+      "url": "/audio/bgm_dong_son.mp3",
+      "bytes": 565857,
+      "durationSec": 28.24
+    },
+    "cham_pa": {
+      "url": "/audio/bgm_cham_pa.mp3",
+      "bytes": 620714,
+      "durationSec": 30.97
+    },
+    "imperial_citadel": {
+      "url": "/audio/bgm_imperial.mp3",
+      "bytes": 641089,
+      "durationSec": 32.0
+    },
+    "museum_3d": {
+      "url": "/audio/bgm_museum.mp3",
+      "bytes": 663555,
+      "durationSec": 33.1
+    }
+  },
+  "ambience": {
+    "cave_deep": {
+      "url": "/audio/amb_cave_deep.mp3",
+      "bytes": 336867,
+      "durationSec": 24.0
+    }
+  },
+  "sfx": {
+    "sfx_dig_alluvial": {
+      "url": "/audio/sfx_dig_alluvial.mp3",
+      "bytes": 6314
+    },
+    "sfx_dig_rammed": {
+      "url": "/audio/sfx_dig_rammed.mp3",
+      "bytes": 6836
+    },
+    "sfx_dig_limestone": {
+      "url": "/audio/sfx_dig_limestone.mp3",
+      "bytes": 7359
+    },
+    "sfx_dig_monolith": {
+      "url": "/audio/sfx_dig_monolith.mp3",
+      "bytes": 11538
+    },
+    "sfx_clay_buffer": {
+      "url": "/audio/sfx_clay_buffer.mp3",
+      "bytes": 20420
+    },
+    "sfx_bomb_seismic": {
+      "url": "/audio/sfx_bomb_seismic.mp3",
+      "bytes": 30347
+    },
+    "sfx_unbox_legendary": {
+      "url": "/audio/sfx_unbox_legendary.mp3",
+      "bytes": 69530
+    },
+    "sfx_bronze_drum_hero": {
+      "url": "/audio/sfx_bronze_drum_hero.mp3",
+      "bytes": 57514
+    }
+  }
+}

@@ -145,6 +145,11 @@ export class WorldRuntime {
   campCenter: Vec3Tuple;
   entrancePoint: Vec3Tuple;
   isTestIsland: boolean;
+  /** Current world-space raycast impact point & outward normal while digging terrain (for DigCrackOverlay). */
+  digHitPoint: Vec3Tuple | null;
+  digHitNormal: Vec3Tuple | null;
+  /** Buried chest IDs spotted by Radar GPR (pinned on the 3D Topographic Wireframe Mountain Map). */
+  discoveredChestIds: Set<string>;
 
   /** Bumped on site/chapter reset so Track B disposes old GPU buffers cleanly. */
   worldVersion: number;
@@ -173,6 +178,9 @@ export class WorldRuntime {
     this.campCenter = [...site.campCenter];
     this.entrancePoint = [...site.entrancePoint];
     this.isTestIsland = false;
+    this.digHitPoint = null;
+    this.digHitNormal = null;
+    this.discoveredChestIds = new Set();
     this.playerPhysics = createInitialPhysicsState(this.spawnPoint);
     this.digAccumulator = createDigAccumulator();
 
@@ -201,6 +209,9 @@ export class WorldRuntime {
     this.campCenter = [...site.campCenter];
     this.entrancePoint = [...site.entrancePoint];
     this.isTestIsland = false;
+    this.digHitPoint = null;
+    this.digHitNormal = null;
+    this.discoveredChestIds.clear();
     this.playerPhysics = createInitialPhysicsState(this.spawnPoint);
     this.digAccumulator = createDigAccumulator();
     this.fxQueue.length = 0;
@@ -223,6 +234,9 @@ export class WorldRuntime {
     this.campCenter = [...site.campCenter];
     this.entrancePoint = [...site.entrancePoint];
     this.isTestIsland = true;
+    this.digHitPoint = null;
+    this.digHitNormal = null;
+    this.discoveredChestIds.clear();
     this.playerPhysics = createInitialPhysicsState(this.spawnPoint);
     this.digAccumulator = createDigAccumulator();
     this.fxQueue.length = 0;

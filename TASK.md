@@ -290,3 +290,188 @@
   - **Việc cần làm:** Viết unit test cho Auth tách tài khoản, thuộc tính tầng địa chất Marching Cubes và công thức nhịp `pip` Radar; chạy trọn bộ `npx tsc --noEmit`, `npx vitest run`, `npm run build` và cập nhật `TASK.md`/`HANDOFF.md`.
   - **Done when:** 0 lỗi TypeScript, 100% unit tests pass, build production sạch, WebGL2 giữ vững 60 FPS (1 `SpotLight`, 0 `PointLight`).
 
+---
+
+## Milestone M7 — Logo Thương Hiệu, Figma Design, Trang Chủ Giới Thiệu, Khai Mở Trống Đồng & Sảnh Chính Di Sản
+
+> **Kế hoạch chi tiết:** [plans/phase-m7-brand-landing-hub.md](file:///y:/Thuc_tap/GeoVault/plans/phase-m7-brand-landing-hub.md)
+
+- [x] **T7.1 — Nạp skill `gemini-frontend-design` (`demolab`) & Thiết kế Logo + Layout trên Figma**
+  - **Track:** Design / Figma | **Deps:** `T6.5`
+  - **Việc cần làm:** Cài/nạp hướng dẫn `gemini-frontend-design` từ `google-gemini/demolab`; tạo file Figma mới vẽ **Logo GeoVault (Trống Đồng 14 cánh + Chim Lạc + Lõi tinh thể)**, bảng màu **Di Sản Đồng Thau & Hổ Phách Tối** và 3 khung màn hình (Trang Chủ, Đăng Nhập, Sảnh Chính).
+  - **Done when:** Có file Figma hoàn chỉnh (Logo + 3 màn hình) và link gửi người dùng.
+
+- [x] **T7.2 — Xây dựng `<GeoVaultLogo />`, Typography 2 Font Di Sản & `<HeritageBackdrop />`**
+  - **Track:** Track C (UI) | **Deps:** `T7.1`
+  - **Files:** `index.html`, `src/index.css`, `src/ui/components/GeoVaultLogo.tsx`, `src/ui/components/HeritageBackdrop.tsx`
+  - **Việc cần làm:** Tích hợp 2 font có chủ đích (Display serif di sản + Be Vietnam Pro), dựng Logo SVG sắc nét và nền khảo cổ có Trống Đồng xoay mờ, hoa văn khắc đá, bụi vàng trôi và parallax chuột mượt (tôn trọng `prefers-reduced-motion`).
+  - **Done when:** Logo & nền khảo cổ hiển thị sắc nét, 60 FPS, không gây re-render React.
+
+- [x] **T7.3 — Xây dựng Trang Chủ Giới Thiệu (`LandingPage.tsx`) & Thiết kế lại `AuthScreen.tsx`**
+  - **Track:** Track C (UI) | **Deps:** `T7.2`
+  - **Files:** `src/ui/LandingPage.tsx`, `src/ui/AuthScreen.tsx`, `src/store/useGameStore.ts`, `src/App.tsx`
+  - **Việc cần làm:** Dựng Trang Chủ cuộn mượt 4 phần (Hero Trống Đồng + CTA → 3 Chương Di Chỉ → 4 Tầng Địa Chất & xem 3D Trống Đồng Ngọc Lũ → CTA cuối trang); thiết kế lại `AuthScreen.tsx` đồng bộ phong cách Đồng Thau & Hổ Phách Tối kèm nút quay lại Trang Chủ.
+  - **Done when:** Luồng Trang Chủ → Đăng Nhập / Đăng Ký mượt mà, responsive, đẹp mắt.
+
+- [x] **T7.4 — Màn Khai Mở Trống Đồng 2.2s (`HubEntranceIntro.tsx`) & Sảnh Chính Di Sản (`MainHubScreen.tsx`)**
+  - **Track:** Track C (UI) | **Deps:** `T7.3`
+  - **Files:** `src/ui/HubEntranceIntro.tsx`, `src/ui/MainHubScreen.tsx`
+  - **Việc cần làm:** Tạo hiệu ứng khai mở Cinematic 2.2 giây khi đăng nhập thành công (mặt Trống Đồng 14 cánh sáng rực + bụi vàng + nút "Bỏ qua") và thiết kế lại Sảnh Chính với nền Trống Đồng xoay mờ parallax + 3 Cánh Cổng Nghệ Thuật (*Đảo Khai Quật*, *Kho Vật Phẩm*, *Bảo Tàng Của Tôi*).
+  - **Done when:** Đăng nhập xong thấy màn khai mở Trống Đồng ấn tượng rồi hé lộ Sảnh Chính di sản đặc sắc.
+
+- [x] **T7.5 — Kiểm Thử & Nghiệm Thu Milestone M7**
+  - **Track:** QA / Tests | **Deps:** `T7.4`
+  - **Việc cần làm:** Chạy `npx tsc --noEmit`, `npx vitest run`, `npm run build` và cập nhật `TASK.md` / `HANDOFF.md`.
+  - **Done when:** 0 lỗi TS, 100% unit tests pass, build production sạch.
+
+---
+
+## Milestone M7.5 — Bổ Sung Đã Hoàn Thành (Bảo Tàng 3D Blender, Scroll-Motion Landing, Pause/Settings, Sound Studio & Taste Hub)
+
+- [x] **T7.6 — Nâng Cấp Đại Bảo Tàng 3D bằng BlenderMCP (7 kiến trúc + 8 cổ vật `.glb`)**
+  - **Track:** Track B + 3D Pipeline | **Files:** `public/models/museum/*.glb`, `public/models/artifacts/*.glb`, `public/models/manifest.json`, `src/scene/MuseumScene.tsx`, `src/scene/museumEffects.ts`
+- [x] **T7.7 — Trang Chủ Cuộn Scroll-Motion Phi-3D & Modal Đăng Nhập Theo Yêu Cầu**
+  - **Track:** Track C | **Files:** `public/images/landing/*.jpg`, `src/ui/LandingPage.tsx`, `src/ui/components/AuthModal.tsx`, `src/ui/components/EmbeddedAuthCard.tsx`
+- [x] **T7.8 — Hệ Thống Tạm Dừng & Cài Đặt 2 Cột (Âm thanh, Đồ họa, Điều khiển, Hồ sơ)**
+  - **Track:** Track A + Track B + Track C | **Files:** `src/store/settingsStore.ts`, `src/ui/components/PauseSettingsModal.tsx`, `src/engine/__tests__/settingsStore.test.ts`
+- [x] **T7.9 — GeoVault Sound Studio & Bộ Nhạc Nền Velvet Chill Orchestra (14 file `.mp3`)**
+  - **Track:** Audio + Track C | **Files:** `scripts/audio/master_game_audio.py`, `public/audio/*.mp3`, `src/data/audioCatalog.ts`, `src/audio/musicEngine.ts`, `src/audio/wavExporter.ts`, `src/ui/AudioStudioScreen.tsx`, `src/engine/__tests__/audioStudio.test.ts`
+- [x] **T7.10 — Tái Thiết Kế Kho Vật Phẩm (Xưởng Rèn 2 Cột + Blueprint SVG) & Sảnh Chính Chuẩn Taste Skill**
+  - **Track:** Track C | **Files:** `src/ui/components/EquipmentBlueprints.tsx`, `src/ui/WarehouseView.tsx`, `src/ui/MainHubScreen.tsx`
+  - **Done when:** Đã xác minh thực tế `TSC=0`, `15/15` bộ test (`102/102` tests pass), `BUILD=0` và ảnh chụp `1280×720` / `390×844` sạch lỗi.
+
+---
+
+## Milestone M8 — Sửa Lỗi Runtime Nghiêm Trọng, Trải Nghiệm 3D & Tối Ưu Bundle (Code-Splitting)
+
+- [x] **T8.1 — Sửa Triệt Để Đệ Quy Vô Hạn Âm Thanh (`musicEngine.ts:65` ↔ `soundSynth.unlockAudio`)**
+  - **Track:** Audio + Track A Tests | **Deps:** `T7.10`
+  - **Files:** `src/audio/musicEngine.ts`, `src/audio/soundSynth.ts`, `src/engine/__tests__/audioStudio.test.ts`
+  - **Việc cần làm:**
+    - Loại bỏ vòng gọi đệ quy đồng bộ `syncResumePending()` → `startSceneTrack()` → `loadAudioBuffer()` → `soundSynth.unlockAudio()` → `onAudioUnlocked` → `syncResumePending()` xảy ra trước khi `loadingUrls.set()` kịp lưu promise.
+    - Đăng ký `loadingUrls` hoặc cờ `startingSceneId` trước mọi thao tác bất đồng bộ, bỏ gọi `unlockAudio()` ngược từ bên trong `loadAudioBuffer()`, đảm bảo mỗi file `/audio/bgm_*.mp3` chỉ `fetch` duy nhất 1 lần.
+    - Viết unit test kiểm chứng không xảy ra đệ quy stack overflow hay gọi `fetch` lặp khi `onAudioUnlocked` kích hoạt đồng bộ.
+  - **Done when:** Trình duyệt chạy qua tất cả các màn hình có **0 lỗi `RangeError: Maximum call stack size exceeded`**, **0 lỗi `net::ERR_INSUFFICIENT_RESOURCES`**, mỗi track BGM chỉ tải đúng 1 lần, `vitest` pass 100%.
+
+- [x] **T8.2 — Sửa Kẹt Pointer Lock, Z-Index Bản Đồ 3D, Kích Thước Canvas 3D & Điều Hướng Thoát**
+  - **Track:** Track B + Track C | **Deps:** `T8.1`
+  - **Files:** `src/App.tsx`, `src/scene/GeoVaultCanvas.tsx`, `src/scene/FirstPersonRig.tsx`, `src/ui/ExplorerHud.tsx`, `src/ui/MountainWireframeMap.tsx`, `src/ui/components/PauseSettingsModal.tsx`
+  - **Việc cần làm:**
+    - Tách trạng thái đóng `PauseSettingsModal` khỏi điều kiện bắt buộc `requestPointerLock()` thành công ngay lập tức: bấm `Tiếp tục khai quật` / `Tiếp tục tham quan` hoặc `ESC` luôn đóng modal sạch (nếu trình duyệt trì hoãn/chặn Pointer Lock thì hiển thị gợi ý nhỏ bấm vào khung 3D để khóa chuột).
+    - Sửa lỗi `Bản Đồ Núi 3D` bị vẽ chìm dưới overlay Tạm Dừng (tự đóng Pause khi mở `MountainWireframeMap` và chuẩn hóa thứ bậc `z-index`).
+    - Khóa khung chứa canvas WebGL của `Đảo Khai Quật` và `Bảo Tàng 3D` đúng `h-dvh w-screen overflow-hidden` (không tràn thành `1280×800` trên màn `1280×720`).
+    - Sửa cụm HUD góc phải trên Đảo (`Bản Đồ Núi 3D`, `Chơi Đơn`, `Tạm Dừng`) neo đúng sát lề phải màn hình, và sửa nút `Về Sảnh Chính` trong `Bảo Tàng 3D` đặt lại `hubSection = 'home'` thay vì dừng ở tab `Bảo tàng`.
+  - **Done when:** Kiểm tra trực tiếp trên trình duyệt tại `1280×720`: vào Đảo và Bảo Tàng 3D không bị kẹt Tạm Dừng, mở `Bản Đồ Núi 3D` hiện rõ lên trên, canvas đúng `1280×720`, bấm `Về Sảnh Chính` từ Bảo Tàng 3D mở đúng `Sảnh chính`.
+
+- [x] **T8.3 — Tối Ưu Tải Trang Bằng Code-Splitting (`React.lazy` + `manualChunks`) & Dọn Modal Thừa**
+  - **Track:** Perf / Architecture | **Deps:** `T8.2`
+  - **Files:** `vite.config.ts`, `src/App.tsx`, `src/ui/ChapterMapModal.tsx`, `src/ui/ForgeShopModal.tsx`, `src/ui/ChestUnboxModal.tsx`
+  - **Việc cần làm:**
+    - Chuyển `GeoVaultCanvas`, `AudioStudioScreen`, `MuseumGalleryView`, `WarehouseView`, `IslandSelectView` sang `React.lazy()` kèm fallback loading tối giản tông obsidian/đồng thau để Trang Chủ không phải tải Three.js/R3F ngay từ đầu.
+    - Cấu hình `build.rolldownOptions.output.manualChunks` (hoặc `codeSplitting`) trong `vite.config.ts` tách riêng vendor Three.js/R3F, Motion và React.
+    - Rà soát và dọn gọn các modal legacy không còn đường kích hoạt (`ChapterMapModal`, `ForgeShopModal`, `ChestUnboxModal`) nếu đã thay thế hoàn toàn bởi `IslandSelectView` & `WarehouseView`.
+  - **Done when:** `npm run build` sạch, chunk khởi động Trang Chủ giảm dưới `300 KB` gzip (từ `625 KB`), không còn import Three.js ở bundle entry, `tsc` & `vitest` xanh 100%.
+
+---
+
+## Milestone M9 — Đồng Bộ Thẩm Mỹ Taste Skill Toàn Ứng Dụng & Khôi Phục Bàn Tư Liệu
+
+- [x] **T9.1 — Tái Thiết Kế `IslandSelectView.tsx` Chuẩn Editorial & Reset Cuộn Khi Chuyển Tab**
+  - **Track:** Track C | **Deps:** `T8.3`
+  - **Files:** `src/ui/IslandSelectView.tsx`, `src/ui/MainHubScreen.tsx`
+  - **Việc cần làm:**
+    - Thay các ô sóng SVG tối trên 3 thẻ Chương bằng ảnh di chỉ thật (`/images/landing/chapter-dong-son.jpg`, `chapter-cham-pa.jpg`, `chapter-imperial.jpg`) kèm gradient hướng editorial đồng bộ với `MainHubScreen.tsx`.
+    - Bỏ CTA trùng lặp (`Vào đảo hiện tại` trên header vs `Tiếp tục khai quật` trên thẻ Chương đang chọn), bổ sung chú giải tên 4 tầng địa chất cho thanh màu địa tầng, bỏ cắt chữ `...` trên mô tả và nén chiều cao để dải `Đảo Test` hiển thị gọn hơn trên `1280×720`.
+    - Thêm lối tắt gọn *"Lấy gợi ý Radar Rương Hiếm"* dẫn thẳng sang tab Tư Liệu để sử dụng cơ chế `hintedChestId` trước khi xuống hầm.
+    - Reset vị trí cuộn của vùng nội dung chính trong `MainHubScreen.tsx` về `scrollTop = 0` mỗi khi `hubSection` thay đổi.
+  - **Done when:** Chuyển tab `Đảo khai quật` ↔ `Kho vật phẩm` luôn mở từ đầu trang không bị cắt tiêu đề; 3 thẻ Chương hiển thị ảnh thật đồng bộ với Sảnh Chính, 0 nút trùng, có chú giải 4 tầng rõ ràng.
+
+- [x] **T9.2 — Tinh Gọn `WarehouseView.tsx` Chuẩn Taste Skill & Thống Nhất Tên/Phím Vật Tư**
+  - **Track:** Track C | **Deps:** `T9.1`
+  - **Files:** `src/ui/WarehouseView.tsx`, `src/data/equipment.ts`
+  - **Việc cần làm:**
+    - Xóa nhãn `Ngân sách: RF` lặp lại trong header Kho (đã hiện cố định trên thanh điều hướng chính).
+    - Gỡ các khung box-in-box thừa ở trạng thái `Ba Lô Rương (0)` trống và banner `Gói Xuất Hành Nhanh`.
+    - Nén gọn thanh trạng thái phía trên tab `Xưởng Rèn & Nâng Cấp` để nút CTA `Nâng cấp` nằm trọn phía trên nếp gấp `1280×720`.
+    - Thống nhất tên gọi `Thuốc Nổ Thường` (sửa chỗ ghi `Thuốc Nổ Vi Mô` trong mô tả Gói Xuất Hành) và hiển thị rõ sự khác biệt phím/chọn loại giữa `Thuốc Nổ Thường` và `Bom Địa Chấn` (không lặp badge `[G]` gây nhầm lẫn).
+  - **Done when:** Cả 3 tab trong Kho hiển thị gọn, sạch box-in-box, nút `Nâng cấp` thấy rõ ngay ở `1280×720`, không sai lệch tên hay nhãn phím.
+
+- [x] **T9.3 — Khôi Phục Bàn Tư Liệu (18 Câu Đố Sử Học) Trong Bảo Tàng & Manh Mối Thật Cho 24 Cổ Vật**
+  - **Track:** Track C | **Deps:** `T9.1`
+  - **Files:** `src/ui/MuseumGalleryView.tsx`, `src/ui/LoreDeskModal.tsx`, `src/ui/ArtifactInspectHud.tsx`
+  - **Việc cần làm:**
+    - Tích hợp 2 tab phụ ngay trong `MuseumGalleryView.tsx`: **Bộ sưu tập (24)** và **Thư viện & Đố sử liệu (18)** (tái sử dụng trọn vẹn logic `loreQuizzes.ts` thưởng `+KP` và đánh dấu `hintedChestId` Rương Hiếm/Hoàng Gia trên Radar — giữ nguyên thanh nav chính 4 mục).
+    - Nâng cấp lưới 24 ô cổ vật chưa tìm thấy có dấu ấn phân biệt theo Chương & độ hiếm (không còn 24 hộp xám giống hệt nhau) và thu gọn banner tiêu điểm khi chưa mở cổ vật nào.
+    - Nâng cấp nút `Xem gợi ý` trên từng thẻ chưa mở để hiển thị **manh mối khảo cổ thật** từ dữ liệu `artifacts.ts` & `chapters.ts` (Chương Di chỉ, Tầng đất mục tiêu, Bậc Rương rơi tốt nhất, Cấp Cuốc đề xuất), đồng thời bỏ nhãn `[ESC / E]` thừa khi mở từ chế độ 2D.
+  - **Done when:** Người chơi có thể giải 18 câu đố lịch sử để nhận `+KP` & nhận gợi ý Radar ngay trong Bảo Tàng; bấm `Xem gợi ý` trên bất kỳ cổ vật nào chưa mở đều thấy manh mối cụ thể đúng Chương/tầng.
+
+- [x] **T9.4 — Hoàn Thiện `LandingPage`, `AudioStudioScreen`, `EmbeddedAuthCard` & Mobile Header**
+  - **Track:** Track C | **Deps:** `T9.3`
+  - **Files:** `src/ui/LandingPage.tsx`, `src/ui/AudioStudioScreen.tsx`, `src/ui/components/EmbeddedAuthCard.tsx`, `src/ui/MainHubScreen.tsx`
+  - **Việc cần làm:**
+    - `LandingPage.tsx`: Chỉnh cụm CTA Hero nằm gọn 1 hàng trên `1280×720` (không rớt dòng nút `Chơi thử (Khách)`), sửa ngưỡng `viewport` scroll-reveal để không còn khoảng trống trễ ở mốc `-18m`, điều chỉnh vị trí/padding thanh đo độ sâu bên phải để không đè lên bento card ở `-30m`, tránh xuất hiện trùng `<h1>` khi mở intro khách.
+    - `AudioStudioScreen.tsx`: Giảm viền hộp lồng hộp quanh nhóm slider và nén bố cục dọc để cả 5 bản nhạc + nút `Lưu cấu hình` + `Xuất Loop 4-Bar (.wav)` + nút `Nghe thử` Foley nằm gọn trên màn `1280×720`.
+    - `EmbeddedAuthCard.tsx`: Thêm nút ẩn/hiện mật khẩu (icon mắt) đồng nhất cho ô `Nhập lại mật khẩu`.
+    - `MainHubScreen.tsx`: Hiển thị thêm dải số dư `RF · KP` gọn nhẹ trên mobile `390×844` (không gây tràn ngang `<= 390px`).
+  - **Done when:** Kiểm tra trực tiếp trên trình duyệt tại `1280×720`, `1440×900` và `390×844` xác nhận mọi màn hình đều sạch lỗi bố cục, không chồng đè, không cắt CTA, 0 console error.
+
+---
+
+## Milestone M10 — Bảng Tổng Kết Chuyến Khai Quật (Expedition Summary)
+
+- [x] **T10.1 — Theo Dõi Thống Kê Chuyến Khai Quật (`ExpeditionStats`) Trong Track A**
+  - **Track:** Track A (State/Engine) | **Deps:** `T8.2`
+  - **Files:** `src/types/game.ts`, `src/store/useGameStore.ts`, `src/engine/__tests__/gameStore.test.ts`
+  - **Việc cần làm:**
+    - Định nghĩa `ExpeditionSummary` (`chapterId`, `siteSeed`, `startedAt`, `durationSec`, `maxDepthM`, `voxelsCarved`, `rfEarned`, `chestsExtracted`: danh sách `{ tier, grade }`, `pickaxeDurabilityEndPct`).
+    - Cập nhật bộ đếm tự động khi người chơi đào, nhặt Xu/Mảnh `RF`, thu Rương và xuống sâu trên Đảo thường (không ghi đè khi ở `isTestIsland === true`); tạo snapshot `lastExpeditionSummary` khi rút về Sảnh Chính (`returnToHub`) và action `dismissExpeditionSummary`.
+    - Viết unit test Vitest xác minh tích lũy số liệu chính xác, tự reset khi vào Đảo mới và không bật trên Đảo Test.
+  - **Done when:** `vitest run` pass 100% cho toàn bộ test thống kê chuyến khai quật, 0 import Three.js/DOM trong Track A.
+
+- [x] **T10.2 — Giao Diện Bảng Tổng Kết Chuyến Khai Quật (`ExpeditionSummaryModal.tsx`)**
+  - **Track:** Track C | **Deps:** `T10.1`, `T9.4`
+  - **Files:** `src/ui/components/ExpeditionSummaryModal.tsx`, `src/ui/MainHubScreen.tsx`, `src/App.tsx`
+  - **Việc cần làm:**
+    - Dựng modal tổng kết phong cách Editorial Museum (Obsidian & Đồng Thau, chia hairline sạch không box-in-box): hiển thị tên Chương, độ sâu tối đa (`m`), thời gian chuyến đi, số hốc đã đào, tổng `RF` thu được, tóm tắt số Rương Hạng `S / A / B` vừa mang về.
+    - Nút hành động thông minh: nếu có Rương trong Ba lô → CTA chính **"Mở Rương tại Kho"** (chuyển thẳng sang `hubSection = 'warehouse'`), CTA phụ **"Ở lại Sảnh Chính"**; nếu Cuốc `< 35%` độ bền → hiển thị nhắc nhẹ đi sửa Cuốc.
+  - **Done when:** Hoàn thành 1 chuyến đào thực tế trên Đảo → rút về Sảnh Chính thấy ngay Bảng Tổng Kết chính xác số liệu → bấm đi thẳng Kho Vật Phẩm mượt mà, 0 lỗi console.
+
+---
+
+## Milestone M11 — Hoàn Thiện Toàn Bộ Tài Sản 3D Hero Bằng BlenderMCP (`.glb` < 150 KB)
+
+- [x] **T11.1 — Tối Ưu Dung Lượng Các File `.glb` Hiện Có Dưới Ngưỡng `150 KB`**
+  - **Track:** 3D Pipeline (BlenderMCP) | **Deps:** `T8.3`
+  - **Files:** `public/models/artifacts/dong_son_bronze_drum.glb`, `public/models/museum/rotunda_dome.glb`, `scripts/blender/`
+  - **Việc cần làm:**
+    - Giảm số đa giác thừa / nén texture nhúng của `dong_son_bronze_drum.glb` (`205 KB` → `< 150 KB`) và `rotunda_dome.glb` (`347 KB` → `< 150 KB`) bằng BlenderMCP theo chuẩn `blender-mcp-craft` (`< 2,500 tris` cho cổ vật, giữ nguyên chất lượng chi tiết mặt trống 14 cánh và mái vòm 16 sườn).
+  - **Done when:** Cả 2 file đạt `< 150 KB`, tải HTTP `200`, hiển thị sắc nét trong Bảo Tàng 3D và xem 360° không giảm chất lượng thị giác.
+
+- [x] **T11.2 — Sản Xuất Đủ 16/24 Cổ Vật Lịch Sử Còn Lại Bằng BlenderMCP (`24/24 .glb`)**
+  - **Track:** 3D Pipeline (BlenderMCP) | **Deps:** `T11.1`
+  - **Files:** `public/models/artifacts/*.glb`, `public/models/manifest.json`, `src/scene/ArtifactModels.tsx`
+  - **Việc cần làm:**
+    - Dựng và xuất `.glb` tối ưu (`< 2,500 tris`, `< 150 KB/file`) cho 16 cổ vật còn lại:
+      - **Đông Sơn (5 món):** Lưỡi Cày Đồng Cổ Loa, Rìu Chiến Hài, Khuyên Tai Hai Đầu Thú, Mũi Tên Đồng Ba Cạnh, Gương Đồng Hoa Văn.
+      - **Chăm Pa (5 món):** Chim Thần Garuda, Bộ Linga–Yoni, Mặt Nạ Kosa Vàng, Bình Gốm Gò Sành, Tiền Vàng Thương Cảng.
+      - **Hoàng Thành (6 món):** Tranh Cuộn Hoàng Triều, Lá Đề Rồng Đất Nung, Kiếm Nghi Lễ Triều Đình, Ngọc Bội Phượng Hoàng, Đĩa Men Ngọc Lý–Trần, Tiền Đồng Cổ Đại.
+    - Đăng ký đầy đủ 24/24 key trong `public/models/manifest.json` (giữ nguyên Procedural Fallback theo quy tắc Hybrid 3D Policy).
+  - **Done when:** Toàn bộ 24/24 cổ vật đều có `.glb` `< 150 KB` tải sạch trong cả `MuseumGalleryView` 360° lẫn `MuseumScene` 3D FPS, 0 lỗi 404.
+
+- [x] **T11.3 — Sản Xuất 3 Bậc Rương Cổ Vật & 5 Công Cụ Cầm Tay Bằng BlenderMCP**
+  - **Track:** 3D Pipeline + Track B | **Deps:** `T11.2`
+  - **Files:** `public/models/chests/*.glb`, `public/models/tools/*.glb`, `public/models/manifest.json`, `src/scene/PlacedEntities.tsx`, `src/scene/HeldToolModels.tsx`
+  - **Việc cần làm:**
+    - Dựng và xuất 3 mẫu Rương (`common.glb`, `rare.glb`, `royal.glb`) mang họa tiết Việt cổ rõ khác biệt theo bậc, đấu nối qua `<GlbWithFallback />` trong `PlacedEntities.tsx` và trình mở Rương 360°.
+    - Dựng và xuất 5 công cụ cầm tay FPS (`pickaxe.glb`, `trowel_brush.glb`, `radar.glb`, `flashlight.glb`, `bomb.glb`), giữ hệ thống đổi chất liệu/phát sáng theo cấp nâng cấp Lv.1–Lv.5 và hoạt ảnh vung/quét/chiếu sáng mượt trong `HeldToolModels.tsx`.
+  - **Done when:** Xuống hầm thấy Rương và Công cụ cầm tay 3D sắc nét chuẩn Blender, vẫn giữ 60 FPS WebGL2 (1 `SpotLight`, 0 `PointLight`) và fallback procedural vẫn hoạt động khi thiếu file.
+
+- [x] **T11.4 — Nghiệm Thu Tổng Thể Toàn Bộ Pipeline 3D & Hiệu Năng WebGL2**
+  - **Track:** QA / Perf | **Deps:** `T11.3`
+  - **Files:** `TASK.md`, `HANDOFF.md`, `LESSONS.md`
+  - **Việc cần làm:**
+    - Kiểm tra dung lượng toàn bộ `public/models/**/*.glb` (`< 150 KB/file`), đo bộ nhớ `window.__GEOVAULT_MEM__` qua 10 lần chuyển Đảo / vào Bảo Tàng 3D (0 memory leak, 0 lỗi console, 60 FPS).
+    - Chạy `npx tsc --noEmit`, `npx vitest run`, `npm run build` và cập nhật `HANDOFF.md`.
+  - **Done when:** Toàn bộ checklist M8–M11 đạt 100%, không còn lỗi runtime hay tồn đọng kỹ thuật.
+
+

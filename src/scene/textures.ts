@@ -86,47 +86,19 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * Tileable 2D Voronoi distance field on a periodic integer grid of size `cells`.
- * Returns `{ border: F2 - F1, f1, cellHash }` for crisp crystalline facets & veins.
- */
-function tileVoronoi2D(
-  u: number,
-  v: number,
-  cells: number,
-  seed: number,
-): { border: number; f1: number; cellHash: number } {
-  const gx = u * cells;
-  const gy = v * cells;
-  const ix = Math.floor(gx);
-  const iy = Math.floor(gy);
-  const fx = gx - ix;
-  const fy = gy - iy;
-
-  let f1 = 8.0;
-  let f2 = 8.0;
-  let bestHash = 0.5;
-
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const nx = ((ix + dx) % cells + cells) % cells;
-      const ny = ((iy + dy) % cells + cells) % cells;
-      const ox = 0.15 + hash2D(nx, ny, seed) * 0.7;
-      const oy = 0.15 + hash2D(nx, ny, seed + 37) * 0.7;
-      const px = dx + ox - fx;
-      const py = dy + oy - fy;
-      const d = Math.hypot(px, py);
-      if (d < f1) {
-        f2 = f1;
-        f1 = d;
-        bestHash = hash2D(nx, ny, seed + 73);
-      } else if (d < f2) {
-        f2 = d;
-      }
-    }
+/** 4-octave tileable fractional Brownian motion (periodic & zero honeycomb seams). */
+function tileFbm2D(u: number, v: number, basePeriod: number, seed: number): number {
+  let sum = 0;
+  let amp = 0.52;
+  let norm = 0;
+  let period = basePeriod;
+  for (let o = 0; o < 4; o++) {
+    sum += tileNoise2D(u, v, period, seed + o * 53) * amp;
+    norm += amp;
+    amp *= 0.5;
+    period *= 2;
   }
-
-  return { border: f2 - f1, f1, cellHash: bestHash };
+  return sum / norm;
 }
 
 function configureAtlasTexture(
@@ -146,15 +118,19 @@ function configureAtlasTexture(
   return tex;
 }
 
-const STRATA_DETAIL_ATLAS_KEY = 'strata_detail_atlas_v1';
-const STRATA_BUMP_ATLAS_KEY = 'strata_bump_atlas_v1';
+const STRATA_DETAIL_ATLAS_KEY = 'strata_detail_atlas_v2_1024';
+const STRATA_BUMP_ATLAS_KEY = 'strata_bump_atlas_v2_1024';
+const CLAY_SHELL_COLOR_KEY = 'clay_shell_color_v1';
+const CLAY_SHELL_BUMP_KEY = 'clay_shell_bump_v1';
 
 /**
- * Generates both crisp 512×512 2×2 Strata Atlases (Albedo Detail + Bump Height) in lockstep:
- * - (0,0) Top-Left:     Alluvial Sand (wind ripples, fine warm grains, micro-pebbles)
- * - (1,0) Top-Right:    Rammed Earth (bold horizontal compacted strata & terracotta brick flecks)
- * - (0,1) Bottom-Left:  Ancient Limestone (fractured ashlar stone blocks & deep dark mortar cracks)
- * - (1,1) Bottom-Right: Sealed Monolith (obsidian-slate Voronoi facets & bright cyan/silver veins)
+ * Generates both high-resolution 1024×1024 2×2 Photorealistic Strata Atlases (512×512 per stratum):
+ * ZERO thick black Voronoi polygon grids — pure multi-octave fBM mineral grain, subtle organic
+ * sedimentary streaks, pebble speckles & micro-pitting:
+ * - (0,0) Top-Left:     Alluvial Sand (warm sandy silt, quartz grit, gentle water/wind sediment streaks)
+ * - (1,0) Top-Right:    Rammed Earth (rich natural loamy soil, horizontal sedimentary strata, tiny clay flecks)
+ * - (0,1) Bottom-Left:  Ancient Limestone (natural weathered grey-beige mountain rock, mineral speckle, soft crevices)
+ * - (1,1) Bottom-Right: Sealed Monolith (deep dark basalt/obsidian mineral grain + delicate thin crystalline veins)
  */
 function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
   const cachedDetail = textureCache.get(STRATA_DETAIL_ATLAS_KEY);
@@ -163,8 +139,8 @@ function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
     return { detail: cachedDetail, bump: cachedBump };
   }
 
-  const atlasSize = 512;
-  const tileSize = 256;
+  const atlasSize = 1024;
+  const tileSize = 512;
   const detailSurface = createCanvas2D(atlasSize);
   const bumpSurface = createCanvas2D(atlasSize);
 
@@ -208,182 +184,181 @@ function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
       const u = tx / tileSize;
 
       // ------------------------------------------------------------------
-      // (0,0) Alluvial Sand: crisp wind-carved ripples + warm granular grit
+      // (0,0) Alluvial Sand: fine warm sandy silt, quartz grains & gentle sediment streaks
       // ------------------------------------------------------------------
       {
-        const warp =
-          (tileNoise2D(u, v, 4, 101) - 0.5) * 0.24 +
-          (tileNoise2D(u, v, 8, 107) - 0.5) * 0.09;
-        const phase = (v * 7.0 + u * 1.0 + warp) * Math.PI * 2;
-        const ripple = Math.sin(phase) * 0.5 + 0.5;
-        const crest = Math.pow(ripple, 1.35);
+        const macro = tileFbm2D(u, v, 4, 101);
+        const streakWarp = (macro - 0.5) * 0.14;
+        const streak = Math.sin((v * 9.0 + u * 0.8 + streakWarp) * Math.PI * 2) * 0.5 + 0.5;
+        const grit = tileNoise2D(u, v, 64, 113);
+        const fineGrain = tileNoise2D(u, v, 128, 127);
+        const pebble = tileNoise2D(u, v, 32, 131);
 
-        const grain = tileNoise2D(u, v, 64, 113);
-        const micro = tileNoise2D(u, v, 128, 127);
-        const pebble = tileNoise2D(u, v, 24, 131);
-        const isPebble = pebble > 0.87;
-        const isSparkle = micro > 0.89;
+        const isQuartz = fineGrain > 0.90;
+        const isDarkSpeck = pebble < 0.08;
 
-        const lum = 0.58 + crest * 0.36 + (grain - 0.5) * 0.24;
-        const r = lum * 1.06 + (isSparkle ? 0.14 : 0) - (isPebble ? 0.1 : 0);
-        const g = lum * 0.99 + (isSparkle ? 0.11 : 0) - (isPebble ? 0.12 : 0);
-        const b = lum * 0.84 + (isSparkle ? 0.06 : 0) - (isPebble ? 0.14 : 0);
-        const h = 0.16 + crest * 0.58 + (grain - 0.5) * 0.26 + (isPebble ? 0.18 : 0);
+        const lum =
+          0.66 +
+          (macro - 0.5) * 0.20 +
+          (streak - 0.5) * 0.14 +
+          (grit - 0.5) * 0.16 +
+          (fineGrain - 0.5) * 0.12;
+        const r = lum * 1.05 + (isQuartz ? 0.12 : 0) - (isDarkSpeck ? 0.12 : 0);
+        const g = lum * 0.99 + (isQuartz ? 0.10 : 0) - (isDarkSpeck ? 0.13 : 0);
+        const b = lum * 0.86 + (isQuartz ? 0.07 : 0) - (isDarkSpeck ? 0.14 : 0);
+        const h =
+          0.42 +
+          (macro - 0.5) * 0.24 +
+          streak * 0.18 +
+          (grit - 0.5) * 0.22 +
+          (fineGrain - 0.5) * 0.16 +
+          (isQuartz ? 0.08 : 0);
 
         writePixel(tx, ty, r, g, b, h);
       }
 
       // ------------------------------------------------------------------
-      // (1,0) Rammed Earth: horizontal strata bands + terracotta brick flecks
+      // (1,0) Rammed Earth: natural loamy soil, organic sedimentary layers & tiny clay flecks
       // ------------------------------------------------------------------
       {
-        const bandWarp =
-          (tileNoise2D(u, v, 4, 211) - 0.5) * 0.11 +
-          (tileNoise2D(u, v, 12, 217) - 0.5) * 0.03;
-        const vy = v + bandWarp;
-        const majorBand = Math.sin(vy * Math.PI * 2 * 5.0) * 0.5 + 0.5;
-        const minorBand = Math.sin(vy * Math.PI * 2 * 13.0 + 1.4) * 0.5 + 0.5;
-        const sharpBand = smoothstep(0.18, 0.82, majorBand * 0.65 + minorBand * 0.35);
+        const warp = (tileFbm2D(u, v, 4, 211) - 0.5) * 0.12;
+        const layerFbm = tileFbm2D(u * 0.5, v * 2.2 + warp, 6, 223);
+        const soilMacro = tileFbm2D(u, v, 6, 233);
+        const soilGrit = tileNoise2D(u, v, 64, 241);
+        const microPit = tileNoise2D(u, v, 128, 251);
 
-        const soilCoarse = tileNoise2D(u, v, 16, 223);
-        const soilFine = tileNoise2D(u, v, 48, 229);
-
-        // Periodic embedded terracotta brick shards on a 9x9 grid
-        const bgx = u * 9.0;
-        const bgy = v * 9.0;
-        const bcx = Math.floor(bgx) % 9;
-        const bcy = Math.floor(bgy) % 9;
-        const bfx = bgx - Math.floor(bgx) - 0.5;
-        const bfy = bgy - Math.floor(bgy) - 0.5;
-        const hasBrick = hash2D(bcx, bcy, 241) > 0.62;
-        const angle = hash2D(bcx, bcy, 251) * Math.PI;
-        const ca = Math.cos(angle);
-        const sa = Math.sin(angle);
-        const rx = bfx * ca - bfy * sa;
-        const ry = bfx * sa + bfy * ca;
-        const bw = 0.18 + hash2D(bcx, bcy, 257) * 0.14;
-        const bhRect = 0.09 + hash2D(bcx, bcy, 263) * 0.08;
-        const inBrick = hasBrick && Math.abs(rx) < bw && Math.abs(ry) < bhRect;
-
-        // Occasional pale crushed-lime flecks on a 16x16 grid
-        const lgx = u * 16.0;
-        const lgy = v * 16.0;
-        const lcx = Math.floor(lgx) % 16;
-        const lcy = Math.floor(lgy) % 16;
-        const lfx = lgx - Math.floor(lgx) - 0.5;
-        const lfy = lgy - Math.floor(lgy) - 0.5;
-        const inLime =
-          hash2D(lcx, lcy, 271) > 0.89 && lfx * lfx + lfy * lfy < 0.06;
+        // Subtle organic reddish terracotta/clay mineral flecks (small natural grains, not big blocks)
+        const fleck = tileNoise2D(u, v, 48, 263);
+        const isRedClay = fleck > 0.88;
+        const isPaleLime = microPit > 0.93 && gritCheck(u, v);
 
         let r: number;
         let g: number;
         let b: number;
         let h: number;
 
-        if (inBrick) {
-          const shade = 0.85 + soilFine * 0.25;
-          r = 0.98 * shade;
-          g = 0.48 * shade;
-          b = 0.30 * shade;
-          h = 0.76 + soilFine * 0.2;
-        } else if (inLime) {
-          r = 0.96;
-          g = 0.91;
-          b = 0.78;
-          h = 0.72;
+        if (isRedClay) {
+          const s = 0.78 + soilGrit * 0.24;
+          r = 0.94 * s;
+          g = 0.58 * s;
+          b = 0.42 * s;
+          h = 0.62 + soilGrit * 0.16;
+        } else if (isPaleLime) {
+          r = 0.90;
+          g = 0.85;
+          b = 0.75;
+          h = 0.64;
         } else {
-          const lum = 0.42 + sharpBand * 0.46 + (soilCoarse - 0.5) * 0.18 + (soilFine - 0.5) * 0.14;
-          r = lum * 1.08;
-          g = lum * 0.92;
-          b = lum * 0.78;
-          h = 0.22 + sharpBand * 0.44 + (soilCoarse - 0.5) * 0.22 + (soilFine - 0.5) * 0.16;
+          const lum =
+            0.56 +
+            (layerFbm - 0.5) * 0.30 +
+            (soilMacro - 0.5) * 0.24 +
+            (soilGrit - 0.5) * 0.18 +
+            (microPit - 0.5) * 0.10;
+          r = lum * 1.07;
+          g = lum * 0.93;
+          b = lum * 0.80;
+          h =
+            0.46 +
+            (layerFbm - 0.5) * 0.28 +
+            (soilMacro - 0.5) * 0.26 +
+            (soilGrit - 0.5) * 0.22 -
+            (microPit < 0.12 ? 0.16 : 0);
         }
 
         writePixel(tx + tileSize, ty, r, g, b, h);
       }
 
       // ------------------------------------------------------------------
-      // (0,1) Ancient Limestone: bold fractured stone blocks & deep cracks
+      // (0,1) Ancient Limestone: realistic weathered grey-beige mountain rock & soft crevices
       // ------------------------------------------------------------------
       {
-        const rows = 4;
-        const cols = 3;
-        const ry = Math.floor(v * rows);
-        const fy = v * rows - ry;
-        const stagger = (ry % 2) * 0.5;
-        const uScaled = u * cols + stagger;
-        const rx = ((Math.floor(uScaled) % cols) + cols) % cols;
-        const fx = uScaled - Math.floor(uScaled);
+        const rockBroad = tileFbm2D(u, v, 4, 311);
+        const rockMid = tileFbm2D(u + 0.19, v + 0.37, 10, 331);
+        const strataStreak = tileFbm2D(u * 0.6 + (rockBroad - 0.5) * 0.15, v * 1.8, 6, 347);
+        const mineralSpeckle = tileNoise2D(u, v, 96, 353);
+        const finePore = tileNoise2D(u, v, 128, 359);
 
-        const edgeWobble = (tileNoise2D(u, v, 16, 311) - 0.5) * 0.07;
-        const distX = Math.min(fx, 1.0 - fx) * 0.85;
-        const distY = Math.min(fy, 1.0 - fy);
-        const mortarDist = Math.min(distX, distY) + edgeWobble;
+        // Soft organic hairline rock crevices via ridged fBM (NO polygon honeycomb grid!)
+        const ridge1 = Math.abs(tileFbm2D(u, v, 5, 367) - 0.5);
+        const ridge2 = Math.abs(tileFbm2D(u + 0.41, v + 0.23, 12, 379) - 0.5);
+        const softCrevice =
+          (1.0 - smoothstep(0.008, 0.032, ridge1)) * 0.48 +
+          (1.0 - smoothstep(0.006, 0.022, ridge2)) * 0.26;
+        const crevice = clamp01(softCrevice);
 
-        const mortarMask = 1.0 - smoothstep(0.045, 0.095, mortarDist);
-        const bevelMask = smoothstep(0.08, 0.16, mortarDist);
+        const pit = finePore < 0.10 ? 0.14 : 0.0;
+        const micaGlint = mineralSpeckle > 0.92 ? 0.10 : 0.0;
 
-        // Jagged hairline fractures across stone faces via ridged periodic noise
-        const crackNoise = Math.abs(tileNoise2D(u, v, 8, 337) - 0.5);
-        const crackNoise2 = Math.abs(tileNoise2D(u + 0.31, v + 0.17, 16, 347) - 0.5);
-        const crackMask =
-          (1.0 - smoothstep(0.012, 0.036, crackNoise)) * 0.85 +
-          (1.0 - smoothstep(0.01, 0.026, crackNoise2)) * 0.45;
-        const crevice = clamp01(Math.max(mortarMask, crackMask));
+        const baseLum =
+          0.66 +
+          (rockBroad - 0.5) * 0.28 +
+          (rockMid - 0.5) * 0.22 +
+          (strataStreak - 0.5) * 0.16 +
+          (mineralSpeckle - 0.5) * 0.16 -
+          pit +
+          micaGlint;
+        const lum = baseLum * (1.0 - crevice * 0.46);
 
-        const blockShade = 0.80 + hash2D(rx, ry, 349) * 0.22;
-        const stoneGrain = tileNoise2D(u, v, 32, 353);
-        const pitNoise = tileNoise2D(u, v, 64, 359);
-        const pit = pitNoise < 0.14 ? 0.16 : 0.0;
-
-        const faceLum = blockShade * (0.86 + (stoneGrain - 0.5) * 0.22) - pit;
-        const creviceLum = 0.20 + stoneGrain * 0.08;
-        const lum = faceLum * (1.0 - crevice) + creviceLum * crevice;
-
-        const r = lum * 1.02;
-        const g = lum * 1.0;
-        const b = lum * 0.94;
+        // Subtle warm ochre weathering mixed with natural grey-beige stone
+        const warmTint = smoothstep(0.45, 0.80, rockBroad);
+        const r = lum * (1.00 + warmTint * 0.05);
+        const g = lum * (0.98 + warmTint * 0.01);
+        const b = lum * (0.94 - warmTint * 0.05);
         const h =
-          (0.62 + bevelMask * 0.28 + (stoneGrain - 0.5) * 0.14 - pit * 1.2) * (1.0 - crevice) +
-          0.08 * crevice;
+          (0.52 +
+            (rockBroad - 0.5) * 0.34 +
+            (rockMid - 0.5) * 0.26 +
+            (mineralSpeckle - 0.5) * 0.18 -
+            pit * 1.1) *
+            (1.0 - crevice * 0.65) +
+          0.14 * crevice;
 
         writePixel(tx, ty + tileSize, r, g, b, h);
       }
 
       // ------------------------------------------------------------------
-      // (1,1) Sealed Monolith: dark obsidian-slate facets + cyan/silver veins
+      // (1,1) Sealed Monolith: dark basalt/obsidian mineral grain + delicate thin cyan veins
       // ------------------------------------------------------------------
       {
-        const vor = tileVoronoi2D(u, v, 5, 401);
-        const veinWarp = tileNoise2D(u, v, 10, 419);
-        const slateGrain = tileNoise2D(u, v, 48, 431);
-        const microVein = 1.0 - smoothstep(0.01, 0.032, Math.abs(tileNoise2D(u, v, 12, 439) - 0.5));
+        const basaltBroad = tileFbm2D(u, v, 5, 401);
+        const basaltMid = tileFbm2D(u + 0.27, v + 0.13, 14, 419);
+        const mineralGrain = tileNoise2D(u, v, 96, 431);
+        const fineGrain = tileNoise2D(u, v, 128, 439);
 
-        // Crisp crystalline veins along angular Voronoi fracture borders
-        const veinStrength =
-          (1.0 - smoothstep(0.018, 0.082, vor.border)) * (0.45 + veinWarp * 0.75) +
-          microVein * 0.35;
-        const vein = clamp01(veinStrength);
-        const darkFissure = (1.0 - smoothstep(0.0, 0.045, vor.border)) * (1.0 - vein);
+        // Delicate, organic thin crystalline veins from ridged fBM (NO thick honeycomb net!)
+        const veinField1 = Math.abs(tileFbm2D(u + (basaltBroad - 0.5) * 0.12, v, 4, 449) - 0.5);
+        const veinField2 = Math.abs(tileFbm2D(u + 0.33, v + 0.57, 9, 461) - 0.5);
+        const vein = clamp01(
+          (1.0 - smoothstep(0.004, 0.017, veinField1)) * 0.92 +
+            (1.0 - smoothstep(0.003, 0.012, veinField2)) * 0.42,
+        );
 
-        // Dark obsidian-slate faceted plates with distinct per-facet reflectance
-        const facetBase = 0.34 + vor.cellHash * 0.32 + (slateGrain - 0.5) * 0.12 - darkFissure * 0.22;
-        const slateR = facetBase * 0.80;
-        const slateG = facetBase * 0.88;
-        const slateB = facetBase * 1.04;
+        const darkBase =
+          0.42 +
+          (basaltBroad - 0.5) * 0.24 +
+          (basaltMid - 0.5) * 0.18 +
+          (mineralGrain - 0.5) * 0.14 +
+          (fineGrain - 0.5) * 0.08;
+        const slateR = darkBase * 0.84;
+        const slateG = darkBase * 0.90;
+        const slateB = darkBase * 1.02;
 
-        // Bright cyan-silver crystalline veins
-        const veinCore = smoothstep(0.55, 0.95, vein);
-        const veinR = 0.62 + veinCore * 0.36;
-        const veinG = 0.94 + veinCore * 0.06;
+        const veinCore = smoothstep(0.45, 0.95, vein);
+        const veinR = 0.62 + veinCore * 0.34;
+        const veinG = 0.92 + veinCore * 0.08;
         const veinB = 1.0;
 
         const r = slateR * (1.0 - vein) + veinR * vein;
         const g = slateG * (1.0 - vein) + veinG * vein;
         const b = slateB * (1.0 - vein) + veinB * vein;
-
-        const facetHeight = 0.30 + vor.cellHash * 0.42 + (slateGrain - 0.5) * 0.1;
-        const h = clamp01(facetHeight * (1.0 - vein) + 0.96 * vein - darkFissure * 0.26);
+        const h = clamp01(
+          0.46 +
+            (basaltBroad - 0.5) * 0.30 +
+            (basaltMid - 0.5) * 0.22 +
+            (mineralGrain - 0.5) * 0.14 +
+            vein * 0.32,
+        );
 
         writePixel(tx + tileSize, ty + tileSize, r, g, b, h);
       }
@@ -399,6 +374,85 @@ function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
   textureCache.set(STRATA_DETAIL_ATLAS_KEY, detail);
   textureCache.set(STRATA_BUMP_ATLAS_KEY, bump);
   return { detail, bump };
+}
+
+function gritCheck(u: number, v: number): boolean {
+  return tileNoise2D(u, v, 32, 277) > 0.68;
+}
+
+/**
+ * Generates paired 256×256 organic damp archaeological clay textures (albedo + bump)
+ * with fine mineral grit and subtle warm golden mica flecks for BuriedChest clay shells.
+ */
+function ensureClayShellTextures(): { color: THREE.Texture; bump: THREE.Texture } {
+  const cachedColor = textureCache.get(CLAY_SHELL_COLOR_KEY);
+  const cachedBump = textureCache.get(CLAY_SHELL_BUMP_KEY);
+  if (cachedColor && cachedBump) {
+    return { color: cachedColor, bump: cachedBump };
+  }
+
+  const size = 256;
+  const colorSurface = createCanvas2D(size);
+  const bumpSurface = createCanvas2D(size);
+
+  if (!colorSurface || !bumpSurface) {
+    const colorFallback = cachedColor ?? createFallbackDataTexture(154, 123, 86);
+    const bumpFallback = cachedBump ?? createFallbackDataTexture(128, 128, 128);
+    textureCache.set(CLAY_SHELL_COLOR_KEY, colorFallback);
+    textureCache.set(CLAY_SHELL_BUMP_KEY, bumpFallback);
+    return { color: colorFallback, bump: bumpFallback };
+  }
+
+  const colorImg = colorSurface.ctx.createImageData(size, size);
+  const bumpImg = bumpSurface.ctx.createImageData(size, size);
+  const cData = colorImg.data;
+  const bData = bumpImg.data;
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const clayBroad = tileFbm2D(u, v, 4, 811);
+      const clayFine = tileNoise2D(u, v, 48, 821);
+      const mica = tileNoise2D(u, v, 96, 829);
+      const isGoldFleck = mica > 0.955;
+
+      const base = 0.72 + (clayBroad - 0.5) * 0.28 + (clayFine - 0.5) * 0.14;
+      const r = isGoldFleck ? 0.92 : clamp01(base * 0.78);
+      const g = isGoldFleck ? 0.78 : clamp01(base * 0.64);
+      const b = isGoldFleck ? 0.42 : clamp01(base * 0.47);
+      const h = clamp01(0.45 + (clayBroad - 0.5) * 0.36 + (clayFine - 0.5) * 0.24);
+
+      const off = (y * size + x) * 4;
+      cData[off] = Math.round(r * 255);
+      cData[off + 1] = Math.round(g * 255);
+      cData[off + 2] = Math.round(b * 255);
+      cData[off + 3] = 255;
+
+      const bh = Math.round(h * 255);
+      bData[off] = bh;
+      bData[off + 1] = bh;
+      bData[off + 2] = bh;
+      bData[off + 3] = 255;
+    }
+  }
+
+  colorSurface.ctx.putImageData(colorImg, 0, 0);
+  bumpSurface.ctx.putImageData(bumpImg, 0, 0);
+
+  const color = configureTiledTexture(colorSurface.canvas, THREE.SRGBColorSpace);
+  const bump = configureTiledTexture(bumpSurface.canvas, THREE.NoColorSpace);
+  textureCache.set(CLAY_SHELL_COLOR_KEY, color);
+  textureCache.set(CLAY_SHELL_BUMP_KEY, bump);
+  return { color, bump };
+}
+
+export function getClayShellTexture(): THREE.Texture {
+  return ensureClayShellTextures().color;
+}
+
+export function getClayShellBumpTexture(): THREE.Texture {
+  return ensureClayShellTextures().bump;
 }
 
 /**
@@ -655,6 +709,178 @@ export function getMetalBrushedTexture(tintHex = '#CBD5E1'): THREE.Texture {
   }
 
   const tex = configureTiledTexture(canvas, THREE.SRGBColorSpace);
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * 512×512 pure-alpha razor-sharp angular rock-fracture crack decal texture (stages 1..3).
+ * Uses tapered filled polygons (thickest at impact core, tapering linearly to 0.5px needle tips)
+ * with ZERO yellow/orange outlines and ZERO rounded spaghetti strokes.
+ * - Stage 1: fine hairline cleavage fractures
+ * - Stage 2: branching angular fracture web splitting into shard polygons
+ * - Stage 3: deep dark shadow chasm fractures + fine micro-splinters ready to shatter
+ */
+export function getCrackDecalTexture(stage: 1 | 2 | 3): THREE.Texture {
+  const key = `crack_decal_v3_stage_${stage}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const surface = createCanvas2D(size);
+  if (!surface) {
+    const fallback = createFallbackDataTexture(14, 10, 7, 220);
+    textureCache.set(key, fallback);
+    return fallback;
+  }
+
+  const { canvas, ctx } = surface;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Helper: renders a sharp tapered fracture polygon along polyline `pts`
+  // tapering linearly from `startHalfW` down to `0.25px` needle tip at the end.
+  const fillTaperedCrack = (
+    pts: readonly [number, number][],
+    startHalfW: number,
+    endHalfW: number,
+  ) => {
+    if (pts.length < 2) return;
+    const leftPts: Array<[number, number]> = [];
+    const rightPts: Array<[number, number]> = [];
+
+    for (let i = 0; i < pts.length; i++) {
+      const t = i / (pts.length - 1);
+      const halfW = startHalfW * (1 - t) + endHalfW * t;
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = next[0] - prev[0];
+      const dy = next[1] - prev[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      leftPts.push([pts[i][0] + nx * halfW, pts[i][1] + ny * halfW]);
+      rightPts.push([pts[i][0] - nx * halfW, pts[i][1] - ny * halfW]);
+    }
+
+    // Subtle 1px paper-thin pale dust lip offset by (+1, +1) for recessed depth (NO yellow glow!)
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] + 1, pts[0][1] + 1);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0] + 1, pts[i][1] + 1);
+    }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    ctx.strokeStyle = 'rgba(235, 222, 200, 0.16)';
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+
+    // Filled razor-sharp dark rock cleavage crevice
+    ctx.beginPath();
+    ctx.moveTo(leftPts[0][0], leftPts[0][1]);
+    for (let i = 1; i < leftPts.length; i++) {
+      ctx.lineTo(leftPts[i][0], leftPts[i][1]);
+    }
+    const tip = pts[pts.length - 1];
+    ctx.lineTo(tip[0], tip[1]);
+    for (let i = rightPts.length - 1; i >= 0; i--) {
+      ctx.lineTo(rightPts[i][0], rightPts[i][1]);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(14, 10, 7, 0.94)';
+    ctx.fill();
+  };
+
+  const armCount = stage === 1 ? 5 : stage === 2 ? 6 : 7;
+  const maxReach = stage === 1 ? 148 : stage === 2 ? 204 : 232;
+  const coreHalfW = stage === 1 ? 1.8 : stage === 2 ? 2.8 : 3.9;
+
+  const drawFracturePath = (
+    startX: number,
+    startY: number,
+    angle: number,
+    length: number,
+    halfW: number,
+    seed: number,
+    depth: number,
+  ) => {
+    const steps = depth === 0 ? 8 : 5;
+    const pts: Array<[number, number]> = [[startX, startY]];
+    let x = startX;
+    let y = startY;
+    let dir = angle;
+
+    for (let s = 1; s <= steps; s++) {
+      const segLen = (length / steps) * (0.68 + hash2D(s, seed, 701) * 0.64);
+      // Sharp angular rock-cleavage kinks
+      dir += (hash2D(s, seed, 709) - 0.5) * 0.72;
+      x += Math.cos(dir) * segLen;
+      y += Math.sin(dir) * segLen;
+      pts.push([x, y]);
+
+      // Secondary angular shard forks on stages 2 & 3
+      if (depth === 0 && stage >= 2 && (s === 2 || s === 4 || (stage === 3 && s === 6))) {
+        const forkSign = hash2D(s, seed, 719) > 0.5 ? 1 : -1;
+        const forkAngle = dir + forkSign * (0.45 + hash2D(s, seed, 727) * 0.52);
+        const frac = 1 - s / steps;
+        drawFracturePath(
+          x,
+          y,
+          forkAngle,
+          length * (0.36 + frac * 0.22),
+          Math.max(0.9, halfW * frac * 0.75),
+          seed * 19 + s * 7,
+          1,
+        );
+      }
+
+      // Tertiary micro-splinters on stage 3
+      if (depth === 1 && stage === 3 && s === 2) {
+        const microSign = hash2D(s, seed, 743) > 0.5 ? 1 : -1;
+        drawFracturePath(
+          x,
+          y,
+          dir + microSign * 0.62,
+          length * 0.45,
+          Math.max(0.6, halfW * 0.55),
+          seed * 23 + s,
+          2,
+        );
+      }
+    }
+
+    fillTaperedCrack(pts, halfW, 0.25);
+  };
+
+  for (let i = 0; i < armCount; i++) {
+    const baseAngle = (i / armCount) * Math.PI * 2 + (hash2D(i, stage, 733) - 0.5) * 0.55;
+    const reach = maxReach * (0.70 + hash2D(i, stage, 739) * 0.30);
+    drawFracturePath(cx, cy, baseAngle, reach, coreHalfW, i * 37 + stage * 13, 0);
+  }
+
+  // Compact jagged dark impact chip at exact center (NO hexagon ring!)
+  ctx.beginPath();
+  const chipVerts = 7;
+  const chipR = stage === 1 ? 4.5 : stage === 2 ? 7.5 : 11.0;
+  for (let i = 0; i < chipVerts; i++) {
+    const a = (i / chipVerts) * Math.PI * 2;
+    const r = chipR * (0.62 + hash2D(i, stage, 761) * 0.65);
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(12, 8, 5, 0.96)';
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
   textureCache.set(key, tex);
   return tex;
 }

@@ -9,12 +9,11 @@ import {
   Flashlight,
   FlaskConical,
   Home,
-  LayoutGrid,
-  PackagePlus,
+  Map as MapIcon,
   Paintbrush,
   Pickaxe,
   Radar,
-  RotateCcw,
+  Settings,
   ShieldAlert,
   Sparkles,
   SprayCan,
@@ -31,15 +30,18 @@ import {
   getPickaxeTier,
   getRadarTier,
   KEYBINDING_BY_ACTION,
-  KEYBINDINGS,
   SPRAY_COLORS,
   SPRAY_SYMBOLS,
 } from '../data/equipment';
 import { STRATA } from '../data/strata';
 import { soundSynth } from '../audio/soundSynth';
-import { useGameStore, type UpgradeSlot } from '../store/useGameStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { useGameStore } from '../store/useGameStore';
 import { worldRuntime } from '../store/worldRuntime';
-import type { ActiveToolId, EquipmentLevel, SpraySymbol } from '../types/game';
+import type { ActiveToolId, SpraySymbol } from '../types/game';
+import { MountainWireframeMap } from './MountainWireframeMap';
+import { ChestExtractedCelebration } from './components/ChestExtractedCelebration';
+import { PauseSettingsModal } from './components/PauseSettingsModal';
 
 const SPRAY_SYMBOL_GLYPH: Record<SpraySymbol, string> = {
   arrow: '→',
@@ -73,7 +75,7 @@ const TopResourceBar = memo(function TopResourceBar() {
   const bagFull = chestCount >= maxSlots;
 
   return (
-    <div className="pointer-events-none flex flex-col gap-1.5 rounded-xl border border-amber-500/25 bg-slate-950/75 px-3.5 py-2.5 text-slate-100 shadow-lg backdrop-blur-md">
+    <div className="pointer-events-none flex shrink-0 flex-col gap-1.5 rounded-xl border border-amber-500/25 bg-slate-950/75 px-3.5 py-2.5 text-slate-100 shadow-lg backdrop-blur-md">
       <div className="flex items-center gap-4 text-sm font-semibold">
         <span className="flex items-center gap-1.5 text-amber-300">
           <Coins className="h-4 w-4 text-amber-400" />
@@ -110,10 +112,17 @@ const TopResourceBar = memo(function TopResourceBar() {
   );
 });
 
-const SiteInfoBar = memo(function SiteInfoBar() {
+const SiteInfoBar = memo(function SiteInfoBar({
+  onOpenMountainMap,
+}: {
+  onOpenMountainMap: () => void;
+}) {
   const currentChapter = useGameStore((s) => s.currentChapter);
   const soundMuted = useGameStore((s) => s.soundMuted);
   const toggleSoundMuted = useGameStore((s) => s.toggleSoundMuted);
+  const settingsMuted = useSettingsStore((s) => s.muted);
+  const setSettingsMuted = useSettingsStore((s) => s.setMuted);
+  const setUiMode = useGameStore((s) => s.setUiMode);
   const coopStatus = useGameStore((s) => s.coop.status);
   const coopRoomCode = useGameStore((s) => s.coop.roomCode);
   const coopPeerCount = useGameStore((s) => s.coop.peers.length);
@@ -131,22 +140,46 @@ const SiteInfoBar = memo(function SiteInfoBar() {
   }, []);
 
   const chapter = getChapter(currentChapter);
+  const effectiveMuted = soundMuted || settingsMuted;
 
   const handleToggleMute = () => {
     soundSynth.unlockAudio();
-    const nextMuted = !soundMuted;
-    toggleSoundMuted();
+    const nextMuted = !effectiveMuted;
+    setSettingsMuted(nextMuted);
+    if (soundMuted !== nextMuted) {
+      toggleSoundMuted();
+    }
     soundSynth.setMuted(nextMuted);
   };
 
+  const handleOpenPause = () => {
+    try {
+      if (typeof document !== 'undefined' && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    } catch {
+      // Ignore pointer lock exit errors
+    }
+    setUiMode('paused');
+  };
+
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-slate-700/60 bg-slate-950/75 px-3.5 py-2 text-right text-slate-100 shadow-lg backdrop-blur-md">
+    <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border border-slate-700/60 bg-slate-950/75 px-3.5 py-2 text-right text-slate-100 shadow-lg backdrop-blur-md">
       <div className="pointer-events-none">
         <div className="text-xs font-semibold text-amber-200">{chapter.shortNameVi}</div>
         <div className="text-[11px] text-slate-300">
           {depthM <= 1 ? 'Trại Căn Cứ (Bề mặt)' : `Độ sâu: -${depthM}m`}
         </div>
       </div>
+      <button
+        type="button"
+        onClick={onOpenMountainMap}
+        title="Mở Bản Đồ Địa Hình Núi 3D"
+        className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-teal-400/45 bg-teal-950/70 px-2.5 py-1.5 text-[11px] font-bold text-teal-200 transition hover:border-teal-300 hover:bg-teal-900/70 hover:text-white"
+      >
+        <MapIcon className="h-3.5 w-3.5" />
+        <span>Bản Đồ Núi 3D</span>
+      </button>
       <button
         type="button"
         onClick={() => openModal('coop_lobby')}
@@ -168,11 +201,20 @@ const SiteInfoBar = memo(function SiteInfoBar() {
       <button
         type="button"
         onClick={handleToggleMute}
-        title={soundMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-        aria-label={soundMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+        title={effectiveMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+        aria-label={effectiveMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
         className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/90 text-slate-200 transition hover:border-amber-400/70 hover:text-amber-300"
       >
-        {soundMuted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4" />}
+        {effectiveMuted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4" />}
+      </button>
+      <button
+        type="button"
+        onClick={handleOpenPause}
+        title="Mở Menu Tạm Dừng & Cài Đặt (ESC)"
+        aria-label="Mở Menu Tạm Dừng và Cài Đặt"
+        className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-lg border border-amber-400/40 bg-stone-950/90 text-amber-200 transition hover:border-amber-400 hover:bg-stone-900"
+      >
+        <Settings className="h-4 w-4" />
       </button>
     </div>
   );
@@ -407,7 +449,14 @@ const SmartCrosshair = memo(function SmartCrosshair() {
             </div>
           )}
 
-          {target.kind === 'stratum' && stratumDef && (
+          {target.kind === 'stratum' && target.stratumId === 'bedrock' && (
+            <div className="flex items-center gap-2 rounded-lg border border-rose-500/65 bg-[#0B0D11]/92 px-3 py-1.5 text-xs font-bold text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.28)]">
+              <span className="h-2.5 w-2.5 rounded-full border border-rose-400/70 bg-[#101216]" />
+              <span>Đá Đen Nền Đảo · Không thể đào</span>
+            </div>
+          )}
+
+          {target.kind === 'stratum' && target.stratumId !== 'bedrock' && stratumDef && (
             <div className="flex flex-col items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 text-xs shadow-md">
               <div className="flex items-center gap-2 font-semibold text-slate-100">
                 <span
@@ -1014,31 +1063,30 @@ const HotbarPanel = memo(function HotbarPanel() {
   );
 });
 
-const SANDBOX_LEVELS: readonly EquipmentLevel[] = [1, 2, 3, 4, 5];
-
-const PauseOverlay = memo(function PauseOverlay() {
+const PauseOverlay = memo(function PauseOverlay({
+  suppressed,
+  onOpenMountainMap,
+}: {
+  suppressed: boolean;
+  onOpenMountainMap: () => void;
+}) {
   const uiMode = useGameStore((s) => s.uiMode);
   const activeModal = useGameStore((s) => s.activeModal);
-  const soundMuted = useGameStore((s) => s.soundMuted);
   const isTestIsland = useGameStore((s) => s.isTestIsland);
-  const pickaxeLevel = useGameStore((s) => s.equipment.pickaxeLevel);
-  const radarLevel = useGameStore((s) => s.equipment.radarLevel);
-  const flashlightLevel = useGameStore((s) => s.equipment.flashlightLevel);
-  const trowelLevel = useGameStore((s) => s.equipment.trowelLevel);
-  const toggleSoundMuted = useGameStore((s) => s.toggleSoundMuted);
   const setUiMode = useGameStore((s) => s.setUiMode);
   const setAppScreen = useGameStore((s) => s.setAppScreen);
-  const setSandboxEquipmentLevel = useGameStore((s) => s.setSandboxEquipmentLevel);
-  const refillSandboxSupplies = useGameStore((s) => s.refillSandboxSupplies);
-  const resetTestIsland = useGameStore((s) => s.resetTestIsland);
   const exitTestIsland = useGameStore((s) => s.exitTestIsland);
 
-  if (uiMode !== 'paused' || activeModal !== null) return null;
+  const isOpen = uiMode === 'paused' && activeModal === null && !suppressed;
+
+  const handleDismissPause = () => {
+    setUiMode('exploring');
+  };
 
   const handleResume = () => {
     soundSynth.unlockAudio();
-    requestCanvasPointerLock();
     setUiMode('exploring');
+    requestCanvasPointerLock();
   };
 
   const handleReturnToHub = () => {
@@ -1057,13 +1105,6 @@ const PauseOverlay = memo(function PauseOverlay() {
     }
   };
 
-  const sandboxSlots: Array<{ slot: UpgradeSlot; label: string; current: EquipmentLevel }> = [
-    { slot: 'pickaxe', label: 'Cuốc', current: pickaxeLevel },
-    { slot: 'radar', label: 'Radar', current: radarLevel },
-    { slot: 'flashlight', label: 'Đèn Pin', current: flashlightLevel },
-    { slot: 'trowel', label: 'Bay-Chổi', current: trowelLevel },
-  ];
-
   const handleTeleportToCamp = () => {
     soundSynth.unlockAudio();
     const spawn = worldRuntime.spawnPoint;
@@ -1072,162 +1113,20 @@ const PauseOverlay = memo(function PauseOverlay() {
     worldRuntime.playerPhysics.onLadder = false;
     worldRuntime.playerPhysics.activeLadderId = null;
     worldRuntime.playerPhysics.recallHoldTime = 0;
-    requestCanvasPointerLock();
     setUiMode('exploring');
+    requestCanvasPointerLock();
   };
-
-  const handleToggleMute = () => {
-    soundSynth.unlockAudio();
-    const nextMuted = !soundMuted;
-    toggleSoundMuted();
-    soundSynth.setMuted(nextMuted);
-  };
-
-  const hotbarKeys = KEYBINDINGS.filter((k) => k.hotbarSlot);
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-2xl border border-amber-500/35 bg-slate-900/95 p-6 text-slate-100 shadow-2xl">
-        <div className="text-center">
-          <h2 className="text-2xl font-extrabold tracking-wide text-amber-300">
-            {isTestIsland ? 'ĐẢO TEST — BẢNG ĐIỀU KHIỂN' : 'GEOVAULT — TẠM DỪNG'}
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Bấm &ldquo;Tiếp tục khai quật&rdquo; để khóa chuột FPS và xuống địa đạo.
-          </p>
-        </div>
-
-        {/* Sandbox Test Control Panel */}
-        {isTestIsland && (
-          <div className="space-y-3 rounded-xl border border-cyan-400/40 bg-cyan-950/25 p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-cyan-300 uppercase">
-                <FlaskConical className="h-3.5 w-3.5" />
-                Bảng Điều Khiển Đảo Test
-              </span>
-              <span className="text-[10px] font-semibold text-cyan-200/80">
-                Không ảnh hưởng lưu thật
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {sandboxSlots.map((row) => (
-                <div key={row.slot} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-200">{row.label}</span>
-                  <div className="flex items-center gap-1">
-                    {SANDBOX_LEVELS.map((lv) => (
-                      <button
-                        key={lv}
-                        type="button"
-                        onClick={() => setSandboxEquipmentLevel(row.slot, lv)}
-                        className={`rounded-md px-2 py-1 font-mono text-[11px] font-bold transition ${
-                          row.current === lv
-                            ? 'bg-cyan-400 text-slate-950 shadow'
-                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
-                      >
-                        Lv.{lv}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => refillSandboxSupplies()}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-2 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
-              >
-                <PackagePlus className="h-3.5 w-3.5" />
-                Nạp Đầy Bom &amp; Vật Tư (+20)
-              </button>
-              <button
-                type="button"
-                onClick={() => resetTestIsland()}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-2.5 py-2 text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/25"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset 4 Hang &amp; 4 Kho Báu
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5">
-          <button
-            type="button"
-            onClick={handleResume}
-            className="w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-amber-300"
-          >
-            Tiếp tục khai quật
-          </button>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={handleTeleportToCamp}
-              className="flex items-center justify-center gap-2 rounded-xl border border-sky-500/40 bg-sky-950/60 px-3 py-2.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-900/70"
-            >
-              <Home className="h-4 w-4" />
-              {isTestIsland ? 'Về Quảng Trường Test' : 'Về Trại ngay'}
-            </button>
-            <button
-              type="button"
-              onClick={handleReturnToHub}
-              className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/45 bg-amber-950/55 px-3 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-900/65"
-            >
-              <LayoutGrid className="h-4 w-4" />
-              {isTestIsland ? 'Thoát Đảo Test về Sảnh Chính' : 'Về Sảnh Chính'}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleToggleMute}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-amber-400/60"
-          >
-            {soundMuted ? (
-              <>
-                <VolumeX className="h-4 w-4 text-rose-400" />
-                Âm thanh: Đang tắt
-              </>
-            ) : (
-              <>
-                <Volume2 className="h-4 w-4 text-emerald-400" />
-                Âm thanh: Đang bật
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Quick Keybinding Cheat-Sheet sourced directly from KEYBINDINGS (spec.md §1.2) */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-300/90">
-            Phím điều khiển nhanh
-          </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-slate-300">
-            <div className="flex items-center justify-between">
-              <span>Di chuyển / Nhảy</span>
-              <span className="font-mono font-semibold text-amber-200">WASD · Space</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Dùng công cụ</span>
-              <span className="font-mono font-semibold text-amber-200">Chuột Trái</span>
-            </div>
-            {hotbarKeys.map((kb) => (
-              <div key={kb.action} className="flex items-center justify-between gap-2">
-                <span className="truncate">{kb.descriptionVi}</span>
-                <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-200">
-                  {kb.label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    <PauseSettingsModal
+      open={isOpen}
+      context="island"
+      onClose={handleDismissPause}
+      onResume={handleResume}
+      onTeleportToCamp={handleTeleportToCamp}
+      onOpenMountainMap={onOpenMountainMap}
+      onReturnToHub={handleReturnToHub}
+    />
   );
 });
 
@@ -1236,41 +1135,78 @@ const PauseOverlay = memo(function PauseOverlay() {
  * Zero bare `useGameStore()` subscriptions: every sub-panel uses atomic selectors.
  */
 export function ExplorerHud() {
+  const [mountainMapOpen, setMountainMapOpen] = useState(false);
+  const setUiMode = useGameStore((s) => s.setUiMode);
+
+  const handleOpenMountainMap = () => {
+    try {
+      if (typeof document !== 'undefined' && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    } catch {
+      // Ignore pointer lock exit errors
+    }
+    setUiMode('modal');
+    setMountainMapOpen(true);
+  };
+
+  const handleCloseMountainMap = () => {
+    setMountainMapOpen(false);
+    if (useGameStore.getState().activeModal === null) {
+      setUiMode('exploring');
+    }
+  };
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 select-none">
-      {/* Top Bar */}
-      <div className="flex items-start justify-between p-4">
-        <TopResourceBar />
-        <div className="flex flex-col items-center gap-2">
-          <SandboxTestBanner />
-          <BufferWarningBanner />
-          <RadarCompassWidget />
+    <>
+      <div className="pointer-events-none fixed inset-0 z-20 h-dvh w-screen overflow-hidden select-none">
+        {/* Top Bar — Top-Left resources, center banners, Top-Right flush to viewport right edge */}
+        <div className="pointer-events-none fixed inset-x-0 top-0 flex w-full items-start justify-between gap-3 p-4">
+          <div className="shrink-0">
+            <TopResourceBar />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+            <SandboxTestBanner />
+            <BufferWarningBanner />
+            <RadarCompassWidget />
+          </div>
+          <div className="ml-auto shrink-0">
+            <SiteInfoBar onOpenMountainMap={handleOpenMountainMap} />
+          </div>
         </div>
-        <SiteInfoBar />
+
+        {/* Center Smart Crosshair */}
+        <SmartCrosshair />
+
+        {/* Special Chest Extracted Celebration Overlay (non-blocking) */}
+        <ChestExtractedCelebration />
+
+        {/* Right Floating Drop Toast */}
+        <div className="fixed right-4 top-28 flex flex-col items-end gap-2">
+          <FloatingDropToast />
+        </div>
+
+        {/* Bottom Bar */}
+        <div className="fixed bottom-4 left-4 right-4 flex items-end justify-between gap-4">
+          <div className="flex flex-col items-start gap-2.5">
+            <RadarScopeWidget />
+            <ToolVitalsPanel />
+          </div>
+          <div className="mx-auto">
+            <HotbarPanel />
+          </div>
+          <div className="hidden w-64 xl:block" aria-hidden="true" />
+        </div>
       </div>
 
-      {/* Center Smart Crosshair */}
-      <SmartCrosshair />
+      {/* Pause Overlay (top-level stacking context z-50, cleanly hidden when 3D Mountain Map opens) */}
+      <PauseOverlay suppressed={mountainMapOpen} onOpenMountainMap={handleOpenMountainMap} />
 
-      {/* Right Floating Drop Toast */}
-      <div className="fixed right-4 top-28 flex flex-col items-end gap-2">
-        <FloatingDropToast />
-      </div>
-
-      {/* Bottom Bar */}
-      <div className="fixed bottom-4 left-4 right-4 flex items-end justify-between gap-4">
-        <div className="flex flex-col items-start gap-2.5">
-          <RadarScopeWidget />
-          <ToolVitalsPanel />
-        </div>
-        <div className="mx-auto">
-          <HotbarPanel />
-        </div>
-        <div className="hidden w-64 xl:block" aria-hidden="true" />
-      </div>
-
-      {/* Pause Overlay (Pointer Lock Resume) */}
-      <PauseOverlay />
-    </div>
+      {/* 3D Topographic Wireframe Mountain Map (top-level stacking context z-[60]) */}
+      <MountainWireframeMap
+        open={mountainMapOpen}
+        onClose={handleCloseMountainMap}
+      />
+    </>
   );
 }

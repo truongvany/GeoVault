@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getChapter } from '../data/chapters';
+import { voxelIndex } from '../engine/voxelWorld';
 import { useGameStore } from '../store/useGameStore';
 import { worldRuntime, type WorldInteractable } from '../store/worldRuntime';
 
@@ -168,37 +169,32 @@ function TestCaveArch({
  */
 export function CampScene() {
   const currentChapter = useGameStore((s) => s.currentChapter);
+  const currentSiteSeed = useGameStore((s) => s.currentSiteSeed);
   const isTestIsland = useGameStore((s) => s.isTestIsland);
 
   const chapter = getChapter(currentChapter);
-  const surfaceY = isTestIsland ? worldRuntime.surfaceY : chapter.depthConfig.surfaceY;
+  // Read live runtime coordinates so both Mountain Island foothills (y=6) and Test Island (y=43) align cleanly
+  void currentSiteSeed;
   const campCenter = worldRuntime.campCenter;
-  const entrancePoint = worldRuntime.entrancePoint;
+  const surfaceY = worldRuntime.surfaceY;
+  const campY = campCenter[1];
 
   const beaconX = isTestIsland ? 34.5 : campCenter[0] - 4.2;
   const beaconZ = isTestIsland ? 29.5 : campCenter[2];
 
   const { scene } = useThree();
-  const fogRef = useRef<THREE.FogExp2 | null>(null);
   const hubCrystalRef = useRef<THREE.Mesh | null>(null);
   const hubRingRef = useRef<THREE.Mesh | null>(null);
+  const fogBlendRef = useRef<number>(0);
 
-  // Sync palette colors whenever chapter changes.
+  // Sync palette colors whenever chapter changes (soft daylight horizon haze outdoors).
   useEffect(() => {
-    SURFACE_SKY_COLOR.set(chapter.palette.skyTint);
+    SURFACE_SKY_COLOR.set('#CBE4F9');
     CAVE_FOG_COLOR.set(chapter.palette.fogColor);
-
-    const fog = new THREE.FogExp2(chapter.palette.skyTint, 0.006);
-    fogRef.current = fog;
-    scene.fog = fog;
-    scene.background = SURFACE_SKY_COLOR.clone();
-
-    return () => {
-      if (scene.fog === fog) {
-        scene.fog = null;
-      }
-    };
-  }, [chapter.palette.fogColor, chapter.palette.skyTint, scene]);
+    if (scene.background instanceof THREE.Color) {
+      scene.background.copy(SURFACE_SKY_COLOR);
+    }
+  }, [chapter.palette.fogColor, scene]);
 
   // Register Return-to-Hub Beacon interactable.
   useEffect(() => {
@@ -206,7 +202,7 @@ export function CampScene() {
       {
         id: 'camp_return_hub',
         kind: 'return_hub',
-        position: [beaconX, surfaceY + 1.35, beaconZ],
+        position: [beaconX, campY + 1.35, beaconZ],
         radiusM: 2.6,
         labelVi: isTestIsland ? 'Thoát Đảo Test về Sảnh Chính' : 'Trở Về Sảnh Chính',
       },
@@ -223,24 +219,38 @@ export function CampScene() {
       );
       worldRuntime.registerInteractables(remaining);
     };
-  }, [beaconX, beaconZ, surfaceY, currentChapter, isTestIsland]);
+  }, [beaconX, beaconZ, campY, currentChapter, currentSiteSeed, isTestIsland]);
 
-  // Smooth atmosphere fog transition + pulsing Return-to-Hub beacon in useFrame (zero GC).
-  useFrame(({ camera, clock }) => {
+  // Smooth daylight-to-cave atmosphere transition + pulsing Return-to-Hub beacon in useFrame (zero GC).
+  useFrame(({ camera, clock }, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
     const t = clock.elapsedTime;
-    const fog = fogRef.current;
 
-    if (fog) {
-      const depthBelow = surfaceY - 1.0 - camera.position.y;
-      const blend = Math.max(0, Math.min(1, depthBelow / 5.0));
+    // Detect cave interior via both depth below foothills AND voxel skylight level
+    const cx = Math.max(0, Math.min(63, Math.floor(camera.position.x)));
+    const cy = Math.max(0, Math.min(47, Math.floor(camera.position.y)));
+    const cz = Math.max(0, Math.min(63, Math.floor(camera.position.z)));
+    const voxelLight = worldRuntime.voxelWorld.light[voxelIndex(cx, cy, cz)] ?? 15;
+    const lightCaveFactor = Math.max(0, Math.min(1, (11 - voxelLight) / 8));
+    const depthCaveFactor = Math.max(0, Math.min(1, (surfaceY - 1.5 - camera.position.y) / 5.0));
+    const targetBlend = Math.max(lightCaveFactor, depthCaveFactor);
 
-      BLENDED_BG_COLOR.copy(SURFACE_SKY_COLOR).lerp(CAVE_FOG_COLOR, blend);
-      fog.color.copy(BLENDED_BG_COLOR);
-      fog.density = 0.005 + blend * 0.04;
+    fogBlendRef.current += (targetBlend - fogBlendRef.current) * Math.min(1, dt * 4.0);
+    const blend = fogBlendRef.current;
 
-      if (scene.background instanceof THREE.Color) {
-        scene.background.copy(BLENDED_BG_COLOR);
-      }
+    BLENDED_BG_COLOR.copy(SURFACE_SKY_COLOR).lerp(CAVE_FOG_COLOR, blend);
+
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.color.copy(BLENDED_BG_COLOR);
+      scene.fog.near = 58 - blend * 52;
+      scene.fog.far = 132 - blend * 96;
+    } else if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.copy(BLENDED_BG_COLOR);
+      scene.fog.density = 0.004 + blend * 0.038;
+    }
+
+    if (scene.background instanceof THREE.Color) {
+      scene.background.copy(BLENDED_BG_COLOR);
     }
 
     if (hubCrystalRef.current) {
@@ -258,7 +268,7 @@ export function CampScene() {
       {/* =================================================================== */}
       {/* 1. CENTRAL LANDING / TEST PLATFORM                                  */}
       {/* =================================================================== */}
-      <group position={[isTestIsland ? 32 : campCenter[0], surfaceY, isTestIsland ? 32 : campCenter[2]]}>
+      <group position={[isTestIsland ? 32 : campCenter[0], campY, isTestIsland ? 32 : campCenter[2]]}>
         {/* Circular stone landing slab */}
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[3.4, 24]} />
@@ -301,7 +311,7 @@ export function CampScene() {
       {/* =================================================================== */}
       {/* 2. RETURN-TO-HUB BEACON (interactable kind='return_hub')            */}
       {/* =================================================================== */}
-      <group position={[beaconX, surfaceY, beaconZ]}>
+      <group position={[beaconX, campY, beaconZ]}>
         <mesh position={[0, 0.16, 0]}>
           <cylinderGeometry args={[0.92, 1.08, 0.32, 8]} />
           <meshStandardMaterial color="#44403C" roughness={0.86} />
@@ -331,59 +341,14 @@ export function CampScene() {
       </group>
 
       {/* =================================================================== */}
-      {/* 3A. SANDBOX TEST ISLAND: 4 COLOR-CODED CAVE ARCH SIGNPOSTS          */}
+      {/* 3. SANDBOX TEST ISLAND ONLY: 4 COLOR-CODED CAVE ARCH SIGNPOSTS      */}
+      {/*    (Normal Mountain Islands are 100% natural uncarved rock — NO     */}
+      {/*    pre-built wooden mine entrance arch!)                            */}
       {/* =================================================================== */}
-      {isTestIsland ? (
+      {isTestIsland && (
         <group name="test-island-cave-signs">
           {TEST_CAVE_SIGNS.map((spec) => (
             <TestCaveArch key={spec.id} spec={spec} surfaceY={surfaceY} />
-          ))}
-        </group>
-      ) : (
-        /* ================================================================= */
-        /* 3B. NORMAL ISLAND: MINE ENTRANCE ARCH                             */
-        /* ================================================================= */
-        <group position={[entrancePoint[0], surfaceY, entrancePoint[2]]}>
-          <mesh position={[-2.4, 1.8, 0]}>
-            <boxGeometry args={[0.38, 3.6, 0.38]} />
-            <meshStandardMaterial color="#5C3A21" roughness={0.88} />
-          </mesh>
-          <mesh position={[2.4, 1.8, 0]}>
-            <boxGeometry args={[0.38, 3.6, 0.38]} />
-            <meshStandardMaterial color="#5C3A21" roughness={0.88} />
-          </mesh>
-          <mesh position={[0, 3.55, 0]}>
-            <boxGeometry args={[5.6, 0.42, 0.48]} />
-            <meshStandardMaterial color="#4A2E1B" roughness={0.88} />
-          </mesh>
-          <mesh position={[-1.85, 2.95, 0]} rotation={[0, 0, -Math.PI / 4]}>
-            <boxGeometry args={[0.22, 1.35, 0.22]} />
-            <meshStandardMaterial color="#6B4423" roughness={0.86} />
-          </mesh>
-          <mesh position={[1.85, 2.95, 0]} rotation={[0, 0, Math.PI / 4]}>
-            <boxGeometry args={[0.22, 1.35, 0.22]} />
-            <meshStandardMaterial color="#6B4423" roughness={0.86} />
-          </mesh>
-          <mesh position={[0, 3.55, -0.28]}>
-            <boxGeometry args={[2.6, 0.56, 0.08]} />
-            <meshStandardMaterial color="#292524" roughness={0.75} />
-          </mesh>
-          {([-2.05, 2.05] as const).map((lx) => (
-            <group key={`shaft_lantern_${lx}`} position={[lx, 2.7, -0.18]}>
-              <mesh position={[0, 0.22, 0]}>
-                <cylinderGeometry args={[0.02, 0.02, 0.4, 5]} />
-                <meshStandardMaterial color="#1E293B" metalness={0.8} roughness={0.4} />
-              </mesh>
-              <mesh>
-                <octahedronGeometry args={[0.18, 0]} />
-                <meshStandardMaterial
-                  color="#FEF08A"
-                  emissive="#F59E0B"
-                  emissiveIntensity={2.1}
-                  toneMapped={false}
-                />
-              </mesh>
-            </group>
           ))}
         </group>
       )}

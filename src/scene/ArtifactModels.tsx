@@ -6,7 +6,7 @@
 
 import React, { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { ArtifactRarity, QualityGrade } from '../types/game';
 import { GlbWithFallback } from './GlbWithFallback';
@@ -15,6 +15,10 @@ import {
   getChampaReliefTexture,
   getChuDauPorcelainTexture,
   getDongSonBandTexture,
+  getDongSonDrumBodyBumpTexture,
+  getDongSonDrumBodyTexture,
+  getDongSonDrumBumpTexture,
+  getDongSonDrumTopTexture,
   getGoSanhGlazeTexture,
   getImperialScrollTexture,
   getNgocLuDrumTexture,
@@ -26,51 +30,102 @@ import {
 // ---------------------------------------------------------------------------
 
 function DongSonBronzeDrum() {
-  const topTex = useMemo(() => getNgocLuDrumTexture(), []);
-  const bodyTex = useMemo(() => getDongSonBandTexture(), []);
+  const topTex = useMemo(() => getDongSonDrumTopTexture(), []);
+  const topBumpTex = useMemo(() => getDongSonDrumBumpTexture(), []);
+  const bodyTex = useMemo(() => getDongSonDrumBodyTexture(), []);
+  const bodyBumpTex = useMemo(() => getDongSonDrumBodyBumpTexture(), []);
+
+  // Authentic Heger I 3-part profile: flared foot (chân) -> cylindrical waist (lưng)
+  // -> bulbous curved shoulder (tang) -> gently overhanging tympanum rim (mặt trống).
   const lathePts = useMemo(
     () => [
-      new THREE.Vector2(0.21, 0.0),
-      new THREE.Vector2(0.18, 0.14),
-      new THREE.Vector2(0.15, 0.24),
-      new THREE.Vector2(0.22, 0.34),
-      new THREE.Vector2(0.25, 0.42),
-      new THREE.Vector2(0.0, 0.42),
+      new THREE.Vector2(0.195, 0.0),
+      new THREE.Vector2(0.214, 0.0),
+      new THREE.Vector2(0.205, 0.032),
+      new THREE.Vector2(0.186, 0.078),
+      new THREE.Vector2(0.166, 0.122),
+      new THREE.Vector2(0.156, 0.155),
+      new THREE.Vector2(0.153, 0.21),
+      new THREE.Vector2(0.158, 0.262),
+      new THREE.Vector2(0.178, 0.296),
+      new THREE.Vector2(0.212, 0.335),
+      new THREE.Vector2(0.236, 0.376),
+      new THREE.Vector2(0.242, 0.404),
+      new THREE.Vector2(0.236, 0.418),
+      new THREE.Vector2(0.258, 0.424),
+      new THREE.Vector2(0.261, 0.436),
+      new THREE.Vector2(0.255, 0.44),
+      new THREE.Vector2(0.0, 0.44),
     ],
     [],
   );
 
   return (
     <group>
+      {/* Main Heger I cast-bronze drum body */}
       <mesh>
-        <latheGeometry args={[lathePts, 24]} />
-        <meshStandardMaterial map={bodyTex} color="#9C7E46" metalness={0.78} roughness={0.34} />
+        <latheGeometry args={[lathePts, 48]} />
+        <meshStandardMaterial
+          map={bodyTex}
+          bumpMap={bodyBumpTex}
+          bumpScale={0.022}
+          color="#C89B4B"
+          metalness={0.86}
+          roughness={0.34}
+        />
       </mesh>
-      {/* Tympanum face with 14-point sun star */}
-      <mesh position={[0, 0.422, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.248, 24]} />
-        <meshStandardMaterial map={topTex} metalness={0.82} roughness={0.28} />
+
+      {/* Crisp 1024×1024 Ngọc Lũ Tympanum disc with 14-ray sun, ceremonial frieze & 18 Lạc Birds */}
+      <mesh position={[0, 0.4415, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.254, 48]} />
+        <meshStandardMaterial
+          map={topTex}
+          bumpMap={topBumpTex}
+          bumpScale={0.032}
+          metalness={0.86}
+          roughness={0.34}
+        />
       </mesh>
-      {/* 4 perimeter frog bosses */}
-      {[0, 1, 2, 3].map((i) => {
-        const a = (i * Math.PI) / 2 + Math.PI / 4;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 0.21, 0.438, Math.sin(a) * 0.21]}>
-            <boxGeometry args={[0.045, 0.028, 0.036]} />
-            <meshStandardMaterial color="#4A6B5C" metalness={0.75} roughness={0.4} />
-          </mesh>
-        );
-      })}
-      {/* 2 pairs of braided loop handles */}
-      {[0, Math.PI].map((a, i) => (
-        <mesh
-          key={i}
-          position={[Math.cos(a) * 0.19, 0.31, Math.sin(a) * 0.19]}
-          rotation={[0, -a, 0]}
-        >
-          <torusGeometry args={[0.04, 0.01, 8, 16, Math.PI]} />
-          <meshStandardMaterial color="#7C6335" metalness={0.8} roughness={0.35} />
+
+      {/* Decorative raised bronze relief ribs along rim, shoulder-waist & waist-foot */}
+      {[
+        { y: 0.431, r: 0.26, tube: 0.0055 },
+        { y: 0.285, r: 0.174, tube: 0.005 },
+        { y: 0.145, r: 0.16, tube: 0.005 },
+        { y: 0.012, r: 0.212, tube: 0.005 },
+      ].map((rib, idx) => (
+        <mesh key={idx} position={[0, rib.y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[rib.r, rib.tube, 10, 48]} />
+          <meshStandardMaterial color="#B58A40" metalness={0.88} roughness={0.3} />
         </mesh>
+      ))}
+
+      {/* 4 Symmetrical braided double handles (quai kép) mounted across shoulder & upper waist */}
+      {[0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2].map((angle, idx) => (
+        <group key={idx} rotation={[0, angle, 0]}>
+          {[-0.018, 0.018].map((zOff, strandIdx) => (
+            <group key={strandIdx} position={[0.194, 0.305, zOff]} rotation={[0, 0, -0.22]}>
+              {/* Braided twin rope loop */}
+              <mesh rotation={[0, 0, -Math.PI / 2]}>
+                <torusGeometry args={[0.044, 0.0085, 10, 20, Math.PI]} />
+                <meshStandardMaterial color="#9E7432" metalness={0.86} roughness={0.34} />
+              </mesh>
+              <mesh position={[0.004, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
+                <torusGeometry args={[0.044, 0.0045, 8, 20, Math.PI]} />
+                <meshStandardMaterial color="#355B4E" metalness={0.76} roughness={0.42} />
+              </mesh>
+            </group>
+          ))}
+          {/* Upper & lower cast-bronze handle anchor lugs */}
+          <mesh position={[0.212, 0.348, 0]}>
+            <boxGeometry args={[0.022, 0.014, 0.056]} />
+            <meshStandardMaterial color="#8B6529" metalness={0.86} roughness={0.36} />
+          </mesh>
+          <mesh position={[0.168, 0.262, 0]}>
+            <boxGeometry args={[0.022, 0.014, 0.056]} />
+            <meshStandardMaterial color="#8B6529" metalness={0.86} roughness={0.36} />
+          </mesh>
+        </group>
       ))}
     </group>
   );
@@ -828,6 +883,7 @@ function ProceduralArtifact({ meshKind }: { meshKind: string }): React.JSX.Eleme
   switch (meshKind) {
     // Chapter 1: Đông Sơn
     case 'dong_son_bronze_drum':
+    case 'dong_son_drum':
       return <DongSonBronzeDrum />;
     case 'dong_son_dagger':
       return <DongSonDagger />;
@@ -929,44 +985,110 @@ export interface ArtifactPreviewCanvasProps {
 }
 
 /**
- * Compact 360° interactive 3D preview card used in ChestUnboxModal & ArtifactInspectHud.
+ * Compact 360° interactive 3D preview card used in ChestUnboxModal, LandingPage & ArtifactInspectHud.
+ * Studio-lit for authentic antique bronze & jade luster (0 PointLights).
  */
 export function ArtifactPreviewCanvas({
   meshKind,
   grade,
-  className = 'h-56 w-full rounded-xl bg-stone-950/90',
+  className = 'h-64 w-full rounded-xl bg-stone-950/90',
 }: ArtifactPreviewCanvasProps): React.JSX.Element {
   return (
-    <div className={className}>
+    <div
+      className={className}
+      style={{
+        background:
+          'radial-gradient(ellipse 75% 70% at 50% 42%, rgba(212,163,89,0.22) 0%, rgba(28,22,16,0.92) 62%, #0B0907 100%)',
+      }}
+    >
       <Canvas
         shadows={false}
-        dpr={[1, 1.5]}
-        camera={{ position: [0, 0.42, 0.95], fov: 40, near: 0.05, far: 20 }}
-        gl={{ antialias: true, alpha: true }}
+        dpr={[1, 1.75]}
+        camera={{ position: [0, 0.56, 1.28], fov: 36, near: 0.05, far: 20 }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.35,
+        }}
       >
-        <ambientLight intensity={0.75} />
-        <directionalLight position={[2.5, 4, 2.5]} intensity={1.5} color="#FFFBEB" />
-        <directionalLight position={[-2.5, 1.5, -2]} intensity={0.65} color="#93C5FD" />
-        <group position={[0, -0.22, 0]}>
+        {/* Offline procedural studio HDRI reflections so bronze/gold PBR gleams crisply (0 network, 0 PointLights) */}
+        <Environment resolution={128} frames={1}>
+          <Lightformer
+            form="ring"
+            intensity={2.4}
+            color="#FFF4D6"
+            position={[0, 4, 2]}
+            rotation={[Math.PI / 2.4, 0, 0]}
+            scale={5}
+          />
+          <Lightformer
+            form="rect"
+            intensity={2.2}
+            color="#FFE0A3"
+            position={[3.5, 2, 3]}
+            rotation={[0, -Math.PI / 4, 0]}
+            scale={[4, 3, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.6}
+            color="#99F6E4"
+            position={[-3.5, 1.8, -2]}
+            rotation={[0, Math.PI / 3, 0]}
+            scale={[4, 3, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.1}
+            color="#F59E0B"
+            position={[0, -3, 2]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            scale={[6, 6, 1]}
+          />
+        </Environment>
+
+        {/* Bright balanced museum studio rig: warm key + soft front fill + cool jade rim */}
+        <hemisphereLight args={['#FFFBEB', '#2A2118', 1.15]} />
+        <ambientLight intensity={0.48} color="#FEF3C7" />
+        <directionalLight position={[2.6, 4.8, 3.2]} intensity={2.8} color="#FFF3D6" />
+        <directionalLight position={[-2.8, 2.6, 2.4]} intensity={1.45} color="#E0F2FE" />
+        <directionalLight position={[-2.5, 2.4, -3.0]} intensity={1.5} color="#5EEAD4" />
+
+        <group position={[0, -0.24, 0]}>
           <ArtifactModel meshKind={meshKind} grade={grade} autoRotate />
-          {/* Display disc */}
+          {/* Reflective carved obsidian turntable disc */}
           <mesh position={[0, -0.025, 0]}>
-            <cylinderGeometry args={[0.3, 0.34, 0.05, 24]} />
-            <meshStandardMaterial color="#1C1917" roughness={0.6} metalness={0.35} />
+            <cylinderGeometry args={[0.31, 0.35, 0.05, 48]} />
+            <meshStandardMaterial color="#1B1611" roughness={0.32} metalness={0.45} />
+          </mesh>
+          {/* Engraved antique bronze turntable inlay ring */}
+          <mesh position={[0, 0.002, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.295, 0.006, 10, 48]} />
+            <meshStandardMaterial color="#D4A359" metalness={0.82} roughness={0.28} />
           </mesh>
           {grade === 'S' && (
-            <mesh position={[0, 0.005, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.29, 0.012, 8, 32]} />
+            <mesh position={[0, 0.006, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.305, 0.009, 10, 48]} />
               <meshStandardMaterial
-                color="#FACC15"
-                emissive="#FACC15"
-                emissiveIntensity={1.6}
-                toneMapped={false}
+                color="#FBBF24"
+                emissive="#D97706"
+                emissiveIntensity={1.05}
+                metalness={0.8}
+                roughness={0.25}
               />
             </mesh>
           )}
         </group>
-        <OrbitControls enablePan={false} enableZoom={false} minPolarAngle={0.4} maxPolarAngle={1.45} />
+        <OrbitControls
+          target={[0, 0.02, 0]}
+          enablePan={false}
+          enableZoom
+          minDistance={0.78}
+          maxDistance={2.2}
+          minPolarAngle={0.2}
+          maxPolarAngle={1.48}
+        />
       </Canvas>
     </div>
   );

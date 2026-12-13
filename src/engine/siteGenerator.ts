@@ -11,21 +11,17 @@ import { createNoise3D, hashSeed, mulberry32, randInt } from './prng';
 import { computeInitialSunlight } from './voxelLighting';
 import { ISO_LEVEL, voxelIndex, VoxelWorld, WORLD_D, WORLD_H, WORLD_W } from './voxelWorld';
 
-export const CAMP_CENTER_XZ: readonly [number, number] = [32, 20];
-export const PLAYER_SPAWN_XZ: readonly [number, number] = [32, 22];
-export const CAVE_ENTRANCE_XZ: readonly [number, number] = [32, 32];
-export const CAMP_ZONE_RADIUS_M = 18.0;
+export const CAMP_CENTER_XZ: readonly [number, number] = [32, 58];
+export const PLAYER_SPAWN_XZ: readonly [number, number] = [32, 58];
+export const CAVE_ENTRANCE_XZ: readonly [number, number] = [32, 50];
+export const CAMP_ZONE_RADIUS_M = 12.0;
 
-const PLATEAU_MIN_X = 18;
-const PLATEAU_MAX_X = 46;
-const PLATEAU_MIN_Z = 6;
-const PLATEAU_MAX_Z = 36;
-
-const RAMP_START_Z = 31.0;
-const RAMP_END_Z = 50.0;
-const RAMP_OPEN_SKY_MAX_Z = 47.0;
-const RAMP_TUNNEL_RADIUS = 2.6;
-const RAMP_CLEARANCE_M = 3.0;
+const MOUNTAIN_FOOTHILL_Y = 6;
+const MOUNTAIN_CENTER_X = 32;
+const MOUNTAIN_CENTER_Z = 30;
+const MOUNTAIN_RADIUS = 25.5;
+const DIGGABLE_MOUNTAIN_RADIUS = 24.5;
+const CORE_CENTER_Y = 12.5;
 
 const CHEST_PLACEMENT_ORDER: readonly ChestTier[] = [
   'royal_chest',
@@ -46,37 +42,6 @@ function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
 }
 
-function distSqToSegment3D(
-  px: number,
-  py: number,
-  pz: number,
-  ax: number,
-  ay: number,
-  az: number,
-  bx: number,
-  by: number,
-  bz: number,
-): number {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const abz = bz - az;
-  const abLenSq = abx * abx + aby * aby + abz * abz;
-  if (abLenSq < 1e-8) {
-    const dx = px - ax;
-    const dy = py - ay;
-    const dz = pz - az;
-    return dx * dx + dy * dy + dz * dz;
-  }
-  const t = clamp(((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / abLenSq, 0, 1);
-  const cx = ax + abx * t;
-  const cy = ay + aby * t;
-  const cz = az + abz * t;
-  const dx = px - cx;
-  const dy = py - cy;
-  const dz = pz - cz;
-  return dx * dx + dy * dy + dz * dz;
-}
-
 /**
  * Checks whether a world position lies inside the Base Camp surface auto-recharge zone.
  */
@@ -87,24 +52,29 @@ export function isInCampZone(pos: readonly [number, number, number], surfaceY: n
 }
 
 /**
- * Generates a 100% deterministic excavation site for `(chapterId, seed)`:
- * - Flat Base Camp plateau at `surfaceY` + rolling outer rim
- * - 4 geological strata + solid bedrock floor (`y < bedrockMaxY`)
- * - Walkable descending excavation trench/ramp into starter cavern + side pockets
- * - Organic underground cave pockets
- * - Exact 3-tier buried chests with >= `minChestSpacingM` separation & `preservation_clay` shells
+ * Generates a 100% deterministic, **100% Solid Uncarved Broad Mountain Island** (`64×48×64`) for `(chapterId, seed)`:
+ * - Rolling grassy foothills at `surfaceY = 6` with flat South Landing Pad at `[32, 6, 58]`
+ * - Broad natural mountain dome/ridge massif (`r ≈ 25.5m`, diameter `~50m`, peak `y = 26..30`) with rounded shoulders
+ * - ZERO pre-carved hollow caves or cave mouths: every voxel inside the mountain starts solid (`density >= 0.5`)
+ * - Natural rock outer shell (`ancient_limestone`) wrapping the mountain + 5 winding 3D **filled solid soil veins**
+ *   emerging at visible outcrops on the lower slopes and progressing inward:
+ *   `alluvial_sand` (outer outcrop) → `rammed_earth` (mid vein) → `ancient_limestone` (deep vein) → `sealed_monolith` (core)
+ * - Exact 3-tier buried chests (`14..18` total) placed along the filled soil veins (`>= 8m` apart) with `preservation_clay` shells
  * - Initial BFS sunlight pass + all chunks flagged dirty
  */
 export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite {
   const chapter = getChapter(chapterId);
   const cfg = chapter.depthConfig;
-  const surfaceY = cfg.surfaceY;
+  const surfaceY = MOUNTAIN_FOOTHILL_Y;
+  // Unbreakable Black Basalt floor 2–3m below ground (y <= surfaceY - 3, i.e. y <= 3)
+  const bedrockFloorMaxY = Math.max(cfg.bedrockMaxY - 1, surfaceY - 3);
 
   const world = new VoxelWorld(chapterId, seed, surfaceY);
 
   const strataNoise = createNoise3D(hashSeed(seed, 101));
-  const caveNoise = createNoise3D(hashSeed(seed, 202));
+  const veinNoise = createNoise3D(hashSeed(seed, 202));
   const chestRng = mulberry32(hashSeed(seed, 303));
+  const peakRng = mulberry32(hashSeed(seed, 404));
 
   const bedrockId = STRATUM_NUMERIC_ID.bedrock;
   const alluvialId = STRATUM_NUMERIC_ID.alluvial_sand;
@@ -113,176 +83,300 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
   const monolithId = STRATUM_NUMERIC_ID.sealed_monolith;
   const airId = STRATUM_NUMERIC_ID.air;
 
-  // 1. Base density & 4-layer geological stratification
+  // Deterministic broad mountain crown & 3 rounded shoulder hills (NO skinny spiky cone)
+  const peakX = MOUNTAIN_CENTER_X + (peakRng() - 0.5) * 3.5;
+  const peakZ = MOUNTAIN_CENTER_Z + (peakRng() - 0.5) * 3.5;
+  const peakHeight = 26.5 + peakRng() * 3.2; // y = 26.5..29.7 (20.5..23.7m above groundY=6)
+
+  const shoulderW_X = 18.5 + (peakRng() - 0.5) * 2.5;
+  const shoulderW_Z = 29.0 + (peakRng() - 0.5) * 3.0;
+  const shoulderW_H = 20.5 + peakRng() * 3.2;
+
+  const shoulderE_X = 45.5 + (peakRng() - 0.5) * 2.5;
+  const shoulderE_Z = 31.0 + (peakRng() - 0.5) * 3.0;
+  const shoulderE_H = 19.5 + peakRng() * 3.2;
+
+  const shoulderN_X = 31.5 + (peakRng() - 0.5) * 3.5;
+  const shoulderN_Z = 18.5 + (peakRng() - 0.5) * 2.5;
+  const shoulderN_H = 19.0 + peakRng() * 3.0;
+
+  // Precompute 2D broad mountain heightfield
+  const topYGrid = new Float32Array(WORLD_W * WORLD_D);
+
   for (let z = 0; z < WORLD_D; z++) {
-    const outZ = z < PLATEAU_MIN_Z ? PLATEAU_MIN_Z - z : z > PLATEAU_MAX_Z ? z - PLATEAU_MAX_Z : 0;
-
     for (let x = 0; x < WORLD_W; x++) {
-      const outX = x < PLATEAU_MIN_X ? PLATEAU_MIN_X - x : x > PLATEAU_MAX_X ? x - PLATEAU_MAX_X : 0;
-      const distOut = Math.sqrt(outX * outX + outZ * outZ);
+      // Gentle rolling grassy foothill perimeter (y = 6.0..7.6)
+      const foothillWave = (strataNoise.fbm(x * 0.05, 0, z * 0.05, 2) * 0.5 + 0.5) * 1.6;
+      let groundY = surfaceY + foothillWave;
 
-      let groundY = surfaceY;
-      if (distOut > 0) {
-        const t = clamp(distOut / 6, 0, 1);
-        const smooth = t * t * (3 - 2 * t);
-        const rimDelta = strataNoise.fbm(x * 0.06, 0, z * 0.06, 2) * 1.8 * smooth;
-        groundY = clamp(surfaceY + rimDelta, surfaceY - 1.5, surfaceY + 2.0);
+      // Primary broad rolling mountain dome (raised-cosine bell: gentle walkable foothills, broad rounded crown)
+      const distMain = Math.hypot(x - peakX, z - peakZ);
+      if (distMain < MOUNTAIN_RADIUS) {
+        const bell = 0.5 + 0.5 * Math.cos((distMain / MOUNTAIN_RADIUS) * Math.PI);
+        const broadDome = Math.pow(bell, 1.15);
+        const ridgeMod = 0.88 + strataNoise.fbm(x * 0.065, 1.3, z * 0.065, 3) * 0.16;
+        const mainH = surfaceY + (peakHeight - surfaceY) * clamp(broadDome * ridgeMod, 0, 1.03);
+        if (mainH > groundY) groundY = mainH;
       }
+
+      // 3 rounded natural shoulder hills for an organic massif silhouette
+      const shoulders: ReadonlyArray<[number, number, number, number]> = [
+        [shoulderW_X, shoulderW_Z, 17.5, shoulderW_H],
+        [shoulderE_X, shoulderE_Z, 17.5, shoulderE_H],
+        [shoulderN_X, shoulderN_Z, 16.5, shoulderN_H],
+      ];
+      for (let s = 0; s < shoulders.length; s++) {
+        const [sx, sz, sr, sh] = shoulders[s];
+        const d = Math.hypot(x - sx, z - sz);
+        if (d < sr) {
+          const profile = Math.pow(0.5 + 0.5 * Math.cos((d / sr) * Math.PI), 1.15);
+          const h = surfaceY + (sh - surfaceY) * profile;
+          if (h > groundY) groundY = h;
+        }
+      }
+
+      // Flatten South Landing Pad around [32, 6, 58] cleanly to surfaceY = 6.0
+      const distCamp = Math.hypot(x - CAMP_CENTER_XZ[0], z - CAMP_CENTER_XZ[1]);
+      if (distCamp < 8.5) {
+        const blend = clamp((distCamp - 4.5) / 4.0, 0, 1);
+        const smooth = blend * blend * (3 - 2 * blend);
+        groundY = surfaceY + (groundY - surfaceY) * smooth;
+      }
+
+      topYGrid[z * WORLD_W + x] = clamp(groundY, surfaceY - 0.3, 33.0);
+    }
+  }
+
+  // 1. Base 100% SOLID mountain volume:
+  //    - Unbreakable Black Basalt floor (y <= surfaceY - 3) & outer foothill/perimeter ring (dist > 24.5m or border <= 3)
+  //    - Natural rock exterior shell (ancient_limestone) + deep monolith core inside diggable mountain footprint
+  for (let z = 0; z < WORLD_D; z++) {
+    const isBorderZ = z <= 3 || z >= WORLD_D - 4;
+    for (let x = 0; x < WORLD_W; x++) {
+      const isBorderX = x <= 3 || x >= WORLD_W - 4;
+      const outsideMountainBase =
+        isBorderX ||
+        isBorderZ ||
+        Math.hypot(x - MOUNTAIN_CENTER_X, z - MOUNTAIN_CENTER_Z) > DIGGABLE_MOUNTAIN_RADIUS;
+      const localTopY = topYGrid[z * WORLD_W + x];
 
       for (let y = 0; y < WORLD_H; y++) {
         const idx = voxelIndex(x, y, z);
 
-        if (y < cfg.bedrockMaxY) {
+        if (y <= bedrockFloorMaxY) {
           world.density[idx] = 1.0;
           world.material[idx] = bedrockId;
           continue;
         }
 
-        const d = clamp(groundY - y + 0.5, 0, 1);
+        // Gentle organic 3D surface undulation on rocky slopes (keeps interior 100% solid)
+        let slopeRelief = 0;
+        if (y > surfaceY + 3 && localTopY > surfaceY + 4 && y >= localTopY - 2) {
+          slopeRelief = strataNoise.fbm(x * 0.09, y * 0.1, z * 0.09, 2) * 0.85;
+        }
+
+        const d = clamp(localTopY + slopeRelief - y + 0.5, 0, 1);
         world.density[idx] = d;
 
         if (d < ISO_LEVEL) {
           world.material[idx] = airId;
+        } else if (outsideMountainBase) {
+          // Unbreakable black basalt foundation outside the mountain excavation footprint
+          // (top sunlit foothill still renders lush meadow grass via VoxelWorldRenderer shader)
+          world.material[idx] = bedrockId;
         } else {
           const warp =
             strataNoise.fbm(x * 0.08, y * 0.08, z * 0.08, 3) * cfg.horizonNoiseAmplitude;
-          const warpedY = y + warp;
+          const distToCore = Math.hypot(
+            x - peakX,
+            (y - CORE_CENTER_Y) * 1.1,
+            z - peakZ,
+          );
 
-          if (warpedY >= cfg.alluvialMinY) {
-            world.material[idx] = alluvialId;
-          } else if (warpedY >= cfg.rammedEarthMinY) {
-            world.material[idx] = rammedId;
-          } else if (warpedY >= cfg.limestoneMinY) {
-            world.material[idx] = limestoneId;
-          } else {
+          if (distToCore + warp < 9.2 && y <= 20) {
             world.material[idx] = monolithId;
+          } else {
+            // Natural mountain rock shell wrapping the entire massif
+            world.material[idx] = limestoneId;
           }
         }
       }
     }
   }
 
-  // 2. Walkable cave entrance trench/ramp & starter cavern
-  const rampX = CAVE_ENTRANCE_XZ[0];
-  const cavernCenterY = cfg.rammedEarthMinY + 6;
-  const rampStartCenterY = surfaceY + 2.3;
-  const rampEndCenterY = cavernCenterY + 2.0;
+  // 2. Paint 5 winding 3D FILLED SOIL VEINS (MATERIAL ONLY — density stays 100% SOLID!)
+  // Each vein starts at a visible soil outcrop on the lower mountain slope & winds into the deep core.
+  interface VeinNode {
+    x: number;
+    y: number;
+    z: number;
+    t: number; // 0 = outer outcrop, 1 = deep core
+    mat: StratumId;
+  }
+  const veinNodes: VeinNode[] = [];
 
-  const rampSteps = 44;
-  for (let i = 0; i <= rampSteps; i++) {
-    const t = i / rampSteps;
-    const rz = RAMP_START_Z + (RAMP_END_Z - RAMP_START_Z) * t;
-    const ry = rampStartCenterY + (rampEndCenterY - rampStartCenterY) * t;
+  const paintSolidVeinSphere = (
+    cx: number,
+    cy: number,
+    cz: number,
+    radius: number,
+    matId: number,
+  ): void => {
+    const rCeil = Math.ceil(radius);
+    const minX = Math.max(4, Math.floor(cx - rCeil));
+    const maxX = Math.min(WORLD_W - 5, Math.ceil(cx + rCeil));
+    const minY = Math.max(bedrockFloorMaxY + 1, Math.floor(cy - rCeil));
+    const maxY = Math.min(WORLD_H - 2, Math.ceil(cy + rCeil));
+    const minZ = Math.max(4, Math.floor(cz - rCeil));
+    const maxZ = Math.min(WORLD_D - 5, Math.ceil(cz + rCeil));
+    const rSq = radius * radius;
 
-    world.carveSphere(rampX, ry, rz, RAMP_TUNNEL_RADIUS, 4, { excludeClay: false });
-
-    // Keep upper trench open to the sky so sunlight pours down the ramp into the starter cavern
-    if (rz <= RAMP_OPEN_SKY_MAX_Z) {
-      const trenchStartY = Math.max(cfg.bedrockMaxY, Math.floor(ry));
-      const minX = Math.max(1, Math.floor(rampX - RAMP_TUNNEL_RADIUS - 1));
-      const maxX = Math.min(WORLD_W - 2, Math.ceil(rampX + RAMP_TUNNEL_RADIUS + 1));
-      const minZ = Math.max(1, Math.floor(rz - 1));
-      const maxZ = Math.min(WORLD_D - 2, Math.ceil(rz + 1));
-
-      for (let iz = minZ; iz <= maxZ; iz++) {
-        const dz = iz - rz;
-        for (let ix = minX; ix <= maxX; ix++) {
-          const dx = ix - rampX;
-          const horizDist = Math.sqrt(dx * dx + dz * dz);
-          if (horizDist > RAMP_TUNNEL_RADIUS + 1.0) continue;
-
-          const targetD = clamp((horizDist - (RAMP_TUNNEL_RADIUS - 0.5)) / 1.5, 0, 1);
-          for (let iy = trenchStartY; iy < WORLD_H; iy++) {
-            const idx = voxelIndex(ix, iy, iz);
-            if (world.material[idx] === bedrockId) continue;
-            if (targetD < world.density[idx]) {
-              world.density[idx] = targetD;
-              if (targetD < ISO_LEVEL) {
-                world.material[idx] = airId;
-              }
-            }
-          }
+    for (let z = minZ; z <= maxZ; z++) {
+      const dz = z - cz;
+      for (let y = minY; y <= maxY; y++) {
+        const dy = y - cy;
+        for (let x = minX; x <= maxX; x++) {
+          const dx = x - cx;
+          if (dx * dx + dy * dy + dz * dz > rSq) continue;
+          const idx = voxelIndex(x, y, z);
+          if (world.density[idx] < ISO_LEVEL) continue;
+          if (world.material[idx] === bedrockId) continue;
+          world.material[idx] = matId;
         }
+      }
+    }
+  };
+
+  // 5 winding soil veins emerging at lower slope outcrops (South, SE, SW, West, East) into the heart of the mountain
+  const veinSpecs: ReadonlyArray<{
+    start: Vec3Tuple;
+    mid: Vec3Tuple;
+    end: Vec3Tuple;
+    radius: number;
+  }> = [
+    // Vein 1 (South main outcrop directly ahead of player spawn at z=50 -> deep core)
+    {
+      start: [32, surfaceY + 1.5, 50],
+      mid: [31, surfaceY + 5.5, 40],
+      end: [peakX, CORE_CENTER_Y, peakZ],
+      radius: 2.6,
+    },
+    // Vein 2 (Southeast slope outcrop -> intersecting inner junction -> deep core)
+    {
+      start: [46, surfaceY + 1.8, 43],
+      mid: [40, surfaceY + 6.5, 36],
+      end: [peakX + 2.5, CORE_CENTER_Y + 1.0, peakZ + 1.5],
+      radius: 2.4,
+    },
+    // Vein 3 (Southwest slope outcrop -> mid-west chamber -> deep core)
+    {
+      start: [18, surfaceY + 1.8, 43],
+      mid: [23, surfaceY + 7.0, 35],
+      end: [peakX - 2.5, CORE_CENTER_Y - 0.5, peakZ + 1.0],
+      radius: 2.4,
+    },
+    // Vein 4 (West shoulder outcrop -> upper ridge branch -> north core)
+    {
+      start: [12, surfaceY + 2.2, 28],
+      mid: [21, surfaceY + 10.5, 27],
+      end: [peakX - 1.5, CORE_CENTER_Y + 3.0, peakZ - 3.5],
+      radius: 2.3,
+    },
+    // Vein 5 (East shoulder outcrop -> independent northeast branch -> core)
+    {
+      start: [51, surfaceY + 2.2, 27],
+      mid: [42, surfaceY + 9.5, 25],
+      end: [peakX + 1.5, CORE_CENTER_Y + 2.0, peakZ - 2.5],
+      radius: 2.3,
+    },
+  ];
+
+  const veinSteps = 26;
+  for (let vIdx = 0; vIdx < veinSpecs.length; vIdx++) {
+    const spec = veinSpecs[vIdx];
+    const [ax, ay, az] = spec.start;
+    const [bx, by, bz] = spec.mid;
+    const [cx, cy, cz] = spec.end;
+
+    for (let s = 0; s <= veinSteps; s++) {
+      const t = s / veinSteps;
+      const omt = 1 - t;
+      // Quadratic Bezier centerline + deterministic organic 3D wiggle
+      const baseX = omt * omt * ax + 2 * omt * t * bx + t * t * cx;
+      const baseY = omt * omt * ay + 2 * omt * t * by + t * t * cy;
+      const baseZ = omt * omt * az + 2 * omt * t * bz + t * t * cz;
+
+      const wiggleAmp = Math.sin(t * Math.PI) * 2.2;
+      const wx = baseX + veinNoise.sample(baseX * 0.14, vIdx * 3.1, baseZ * 0.14) * wiggleAmp;
+      const wy = clamp(
+        baseY + veinNoise.sample(baseX * 0.14, baseY * 0.14, vIdx * 5.7) * wiggleAmp * 0.6,
+        bedrockFloorMaxY + 2,
+        24,
+      );
+      const wz = baseZ + veinNoise.sample(vIdx * 7.3, baseY * 0.14, baseZ * 0.14) * wiggleAmp;
+
+      const distToCore = Math.hypot(wx - peakX, (wy - CORE_CENTER_Y) * 1.1, wz - peakZ);
+      let matId: number;
+      let matName: StratumId;
+      if (distToCore < 9.0 || t >= 0.86) {
+        matId = monolithId;
+        matName = 'sealed_monolith';
+      } else if (t >= 0.68) {
+        matId = limestoneId;
+        matName = 'ancient_limestone';
+      } else if (t >= 0.30) {
+        matId = rammedId;
+        matName = 'rammed_earth';
+      } else {
+        matId = alluvialId;
+        matName = 'alluvial_sand';
+      }
+
+      paintSolidVeinSphere(wx, wy, wz, spec.radius, matId);
+
+      // Record interior vein points (skipping exact surface rim) as preferred chest sites
+      if (s >= 2) {
+        veinNodes.push({ x: Math.round(wx), y: Math.round(wy), z: Math.round(wz), t, mat: matName });
       }
     }
   }
 
-  // Starter arrival cavern (floor flush with ramp bottom so player walks down AND back up smoothly) + 2 exploratory side pockets
-  const cavernSphereY = rampEndCenterY + (3.6 - RAMP_TUNNEL_RADIUS);
-  world.carveSphere(rampX, cavernSphereY, RAMP_END_Z, 3.6, 4, { excludeClay: false });
-  world.carveSphere(rampX - 5.5, rampEndCenterY, RAMP_END_Z, 2.5, 4, { excludeClay: false });
-  world.carveSphere(rampX + 5.5, rampEndCenterY, RAMP_END_Z, 2.5, 4, { excludeClay: false });
-
-  // 3. Organic underground cave pockets (preserve surface camp crust & perimeter shell)
-  const caveMinY = cfg.bedrockMaxY + 3;
-  const caveMaxY = Math.min(WORLD_H - 3, cfg.alluvialMinY + 2);
-  const campCenterX = CAMP_CENTER_XZ[0];
-  const campCenterZ = CAMP_CENTER_XZ[1];
-  const campProtectRadiusSq = 15 * 15;
-
-  for (let z = 5; z <= 58; z++) {
-    const dzCamp = z - campCenterZ;
-    for (let x = 5; x <= 58; x++) {
-      const dxCamp = x - campCenterX;
-      const underCamp = dxCamp * dxCamp + dzCamp * dzCamp < campProtectRadiusSq;
-
-      for (let y = caveMinY; y <= caveMaxY; y++) {
-        if (underCamp && y >= cfg.alluvialMinY - 1) continue;
-
-        const idx = voxelIndex(x, y, z);
-        if (world.material[idx] === bedrockId || world.density[idx] < ISO_LEVEL) continue;
-
-        const n = caveNoise.fbm(x * 0.075, y * 0.09, z * 0.075, 3);
-        if (n > 0.44) {
-          const targetD = clamp((0.52 - n) / 0.08, 0, 1);
-          if (targetD < world.density[idx]) {
-            world.density[idx] = targetD;
-            if (targetD < ISO_LEVEL) {
-              world.material[idx] = airId;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // 4. 3-Tier Buried Chest placement (tightest stratum first: royal -> rare -> common)
+  // 3. 3-Tier Buried Chest placement ALONG the filled soil veins (royal -> rare -> common)
   const chests: BuriedChest[] = [];
   const minSpacingSq = cfg.minChestSpacingM * cfg.minChestSpacingM;
-  const rampClearanceSq = (RAMP_TUNNEL_RADIUS + RAMP_CLEARANCE_M) * (RAMP_TUNNEL_RADIUS + RAMP_CLEARANCE_M);
   const spawnPoint: Vec3Tuple = [PLAYER_SPAWN_XZ[0], surfaceY + 0.2, PLAYER_SPAWN_XZ[1]];
   const campCenter: Vec3Tuple = [CAMP_CENTER_XZ[0], surfaceY, CAMP_CENTER_XZ[1]];
   const entrancePoint: Vec3Tuple = [CAVE_ENTRANCE_XZ[0], surfaceY, CAVE_ENTRANCE_XZ[1]];
-
-  const getTierYBounds = (tier: ChestTier): [number, number] => {
-    const minValidY = cfg.bedrockMaxY + 2;
-    const maxValidY = surfaceY - 4;
-    if (tier === 'royal_chest') {
-      return [minValidY, Math.min(maxValidY, cfg.limestoneMinY + 2)];
-    }
-    if (tier === 'rare_chest') {
-      return [
-        Math.max(minValidY, cfg.limestoneMinY - 2),
-        Math.min(maxValidY, cfg.rammedEarthMinY + 2),
-      ];
-    }
-    return [
-      Math.max(minValidY, cfg.rammedEarthMinY - 2),
-      Math.min(maxValidY, cfg.alluvialMinY + 2),
-    ];
-  };
 
   const isValidChestPosition = (
     px: number,
     py: number,
     pz: number,
     targetStratum: StratumId,
+    allowSecondary = false,
   ): boolean => {
-    if (px < 6 || px > 57 || pz < 6 || pz > 57) return false;
-    if (py < cfg.bedrockMaxY + 2 || py > surfaceY - 4) return false;
+    if (px < 8 || px > 55 || pz < 8 || pz > 53) return false;
+    // Keep chest strictly inside the diggable mountain footprint
+    if (Math.hypot(px - MOUNTAIN_CENTER_X, pz - MOUNTAIN_CENTER_Z) > DIGGABLE_MOUNTAIN_RADIUS - 1.0) {
+      return false;
+    }
+    const localTopY = topYGrid[pz * WORLD_W + px];
+    // Keep chest strictly above the unbreakable basalt floor (y >= surfaceY - 2, i.e. y >= 4)
+    if (py < bedrockFloorMaxY + 1 || py > localTopY - 2.0) return false;
 
     if (world.sampleDensity(px, py, pz) < 0.85) return false;
-    if (world.getStratumAt(px, py, pz) !== targetStratum) return false;
+    const matHere = world.getStratumAt(px, py, pz);
+    if (matHere === 'bedrock') return false;
+    if (matHere !== targetStratum) {
+      const okSecondary =
+        allowSecondary &&
+        ((targetStratum === 'rammed_earth' &&
+          (matHere === 'alluvial_sand' || matHere === 'ancient_limestone')) ||
+          (targetStratum === 'ancient_limestone' && matHere === 'rammed_earth'));
+      if (!okSecondary) {
+        return false;
+      }
+    }
 
     // Pairwise separation >= minChestSpacingM (8m)
     for (let i = 0; i < chests.length; i++) {
@@ -295,24 +389,11 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
       }
     }
 
-    // Clearance from entrance ramp centerline & player spawn
-    const rampDistSq = distSqToSegment3D(
-      px,
-      py,
-      pz,
-      rampX,
-      rampStartCenterY - 1.5,
-      RAMP_START_Z,
-      rampX,
-      rampEndCenterY - 1.0,
-      RAMP_END_Z,
-    );
-    if (rampDistSq < rampClearanceSq) return false;
-
+    // Clearance from South Landing Pad spawn
     const dsx = px - spawnPoint[0];
     const dsy = py - spawnPoint[1];
     const dsz = pz - spawnPoint[2];
-    if (dsx * dsx + dsy * dsy + dsz * dsz < RAMP_CLEARANCE_M * RAMP_CLEARANCE_M) return false;
+    if (dsx * dsx + dsy * dsy + dsz * dsz < 36.0) return false;
 
     return true;
   };
@@ -321,36 +402,60 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
   for (const tier of CHEST_PLACEMENT_ORDER) {
     const count = cfg.chestCounts[tier];
     const targetStratum = CHEST_TIER_DROP_TABLES[tier].targetStratum;
-    const [yMin, yMax] = getTierYBounds(tier);
+
+    // Collect vein nodes matching this tier's depth/material
+    const matchingNodes = veinNodes.filter((n) => {
+      if (tier === 'royal_chest') return n.mat === 'sealed_monolith';
+      if (tier === 'rare_chest') return n.mat === 'ancient_limestone' || (n.t >= 0.55 && n.t < 0.86);
+      return n.mat === 'rammed_earth' || n.mat === 'alluvial_sand';
+    });
 
     for (let k = 0; k < count; k++) {
       let chosen: Vec3Tuple | null = null;
 
-      // Primary rejection sampling (500 deterministic attempts at integer voxel centers)
-      for (let attempt = 0; attempt < 500; attempt++) {
-        const px = randInt(chestRng, 6, 57);
-        const py = randInt(chestRng, yMin, yMax);
-        const pz = randInt(chestRng, 6, 57);
-        if (isValidChestPosition(px, py, pz, targetStratum)) {
-          chosen = [px, py, pz];
-          break;
+      // Primary: sample directly along the filled soil veins with slight ±2m organic offset
+      if (matchingNodes.length > 0) {
+        for (let attempt = 0; attempt < 400; attempt++) {
+          const node = matchingNodes[randInt(chestRng, 0, matchingNodes.length - 1)];
+          const px = node.x + randInt(chestRng, -2, 2);
+          const py = node.y + randInt(chestRng, -1, 1);
+          const pz = node.z + randInt(chestRng, -2, 2);
+          if (isValidChestPosition(px, py, pz, targetStratum, tier === 'common_chest')) {
+            chosen = [px, py, pz];
+            break;
+          }
         }
       }
 
-      // Deterministic grid scan fallback guarantees exact counts on every seed
+      // Secondary: random rejection sampling inside the mountain volume
       if (!chosen) {
-        const xOff = randInt(chestRng, 0, 25) * 2;
-        const zOff = randInt(chestRng, 0, 25) * 2;
-        const span = 52; // 6..57 inclusive
+        for (let attempt = 0; attempt < 500; attempt++) {
+          const px = randInt(chestRng, 8, 55);
+          const py = randInt(chestRng, bedrockFloorMaxY + 1, 24);
+          const pz = randInt(chestRng, 8, 52);
+          if (isValidChestPosition(px, py, pz, targetStratum, false)) {
+            chosen = [px, py, pz];
+            break;
+          }
+        }
+      }
 
-        outerScan: for (let py = yMin; py <= yMax; py++) {
-          for (let dz = 0; dz < span; dz += 2) {
-            const pz = 6 + ((dz + zOff) % span);
-            for (let dx = 0; dx < span; dx += 2) {
-              const px = 6 + ((dx + xOff) % span);
-              if (isValidChestPosition(px, py, pz, targetStratum)) {
-                chosen = [px, py, pz];
-                break outerScan;
+      // Tertiary: deterministic grid scan fallback guarantees exact counts on every seed
+      if (!chosen) {
+        const xOff = randInt(chestRng, 0, 23) * 2;
+        const zOff = randInt(chestRng, 0, 23) * 2;
+        const span = 48;
+
+        outerScan: for (const allowSecondary of [false, true]) {
+          for (let py = bedrockFloorMaxY + 1; py <= 24; py++) {
+            for (let dz = 0; dz < span; dz += 2) {
+              const pz = 8 + ((dz + zOff) % span);
+              for (let dx = 0; dx < span; dx += 2) {
+                const px = 8 + ((dx + xOff) % span);
+                if (isValidChestPosition(px, py, pz, targetStratum, allowSecondary)) {
+                  chosen = [px, py, pz];
+                  break outerScan;
+                }
               }
             }
           }
@@ -375,7 +480,7 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
     }
   }
 
-  // 5. Initial BFS sunlight & mark all chunks dirty for initial mesh build
+  // 4. Initial BFS sunlight & mark all chunks dirty for initial mesh build
   computeInitialSunlight(world);
   world.markAllChunksDirty();
 
@@ -387,6 +492,45 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
     campCenter,
     entrancePoint,
   };
+}
+
+/**
+ * Pure Track A helper for the 3D Topographic Wireframe Mountain Map:
+ * Samples the top solid surface height (`0..WORLD_H-1`) across `x in [0..63], z in [0..63]`
+ * into a row-major `gridSize * gridSize` Float32Array (`index = gz * gridSize + gx`).
+ */
+export function computeSurfaceHeightmap(world: VoxelWorld, gridSize = 32): Float32Array {
+  const n = Math.max(2, Math.floor(gridSize));
+  const heights = new Float32Array(n * n);
+  const density = world.density;
+  const maxX = WORLD_W - 1;
+  const maxZ = WORLD_D - 1;
+
+  for (let gz = 0; gz < n; gz++) {
+    const wz = Math.round((gz / (n - 1)) * maxZ);
+    const rowOff = gz * n;
+    for (let gx = 0; gx < n; gx++) {
+      const wx = Math.round((gx / (n - 1)) * maxX);
+      let topH = 0;
+      for (let y = WORLD_H - 1; y >= 0; y--) {
+        const d = density[voxelIndex(wx, y, wz)];
+        if (d >= ISO_LEVEL) {
+          if (y < WORLD_H - 1) {
+            const dAbove = density[voxelIndex(wx, y + 1, wz)];
+            const denom = d - dAbove;
+            const frac = denom > 1e-5 ? clamp((d - ISO_LEVEL) / denom, 0, 1) : 0;
+            topH = y + frac;
+          } else {
+            topH = y;
+          }
+          break;
+        }
+      }
+      heights[rowOff + gx] = topH;
+    }
+  }
+
+  return heights;
 }
 
 export const TEST_ISLAND_SEED = 999999;

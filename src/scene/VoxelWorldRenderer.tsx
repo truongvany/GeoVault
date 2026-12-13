@@ -21,7 +21,7 @@ import {
 } from './textures';
 
 const MAX_CHUNKS_PER_FRAME = 4;
-const UV_WORLD_SCALE = 0.35;
+const UV_WORLD_SCALE = 0.65;
 const CHUNK_INDICES: readonly number[] = Array.from({ length: TOTAL_CHUNKS }, (_, i) => i);
 
 /**
@@ -100,11 +100,11 @@ export function VoxelWorldRenderer(): React.JSX.Element {
       side: THREE.FrontSide,
     });
 
-    mat.customProgramCacheKey = () => 'geovault_strata_triplanar_v1';
+    mat.customProgramCacheKey = () => 'geovault_strata_triplanar_basalt_v5';
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uStrataDetailAtlas = { value: strataDetailAtlas };
       shader.uniforms.uStrataBumpAtlas = { value: strataBumpAtlas };
-      shader.uniforms.uStrataTileScale = { value: 0.42 };
+      shader.uniforms.uStrataTileScale = { value: 0.65 };
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -195,8 +195,36 @@ if ( sw.w > 0.005 ) {
 }
 
 float strataBumpH = strataSample.a;
-diffuseColor.rgb *= mix( vec3( 1.0 ), strataSample.rgb * 1.28, 0.88 );
-float monolithVein = smoothstep( 0.78, 0.96, strataSample.b ) * smoothstep( 0.70, 0.92, strataSample.g ) * sw.w;
+// Crisp close-range mineral micro-detail so walls stay razor-sharp at 1m distance
+float microHash = fract( sin( dot( floor( vTriWorldPos * 24.0 ), vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
+float microGrain = ( microHash - 0.5 ) * 0.085;
+strataBumpH = clamp( strataBumpH + microGrain * 0.65, 0.0, 1.0 );
+float vMax = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+float vMin = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
+float isNeutralDark = ( 1.0 - smoothstep( 0.115, 0.16, vMax ) ) * smoothstep( 0.65, 0.82, vMin / max( vMax, 1e-4 ) );
+float isBedrock = clamp( max( isNeutralDark, 1.0 - smoothstep( 3.2, 3.85, vTriWorldPos.y ) ), 0.0, 1.0 );
+
+vec3 nWorld = normalize( vTriWorldNormal );
+float sunLit = smoothstep( 0.42, 0.72, vMax );
+float slopeUp = smoothstep( 0.56, 0.78, nWorld.y );
+float foothillTop = smoothstep( 0.62, 0.78, nWorld.y ) * smoothstep( 5.0, 5.5, vTriWorldPos.y ) * smoothstep( 0.048, 0.078, vMax );
+float grassPatch = 0.5 + 0.5 * sin( vTriWorldPos.x * 0.38 + sin( vTriWorldPos.z * 0.29 ) ) * cos( vTriWorldPos.z * 0.41 - vTriWorldPos.x * 0.17 );
+float grassMask = max( slopeUp * sunLit * ( 1.0 - sw.w * 0.85 ), isBedrock * foothillTop );
+
+vec3 strataLitRgb = diffuseColor.rgb * mix( vec3( 1.0 ), strataSample.rgb * 1.24 + microGrain, 0.90 );
+float bladeSpeckle = fract( sin( dot( floor( vTriWorldPos.xz * 18.0 ), vec2( 41.3, 289.1 ) ) ) * 19437.54 );
+vec3 meadowGrassRgb = mix( vec3( 0.290, 0.522, 0.173 ), vec3( 0.392, 0.639, 0.220 ), clamp( grassPatch * 0.72 + bladeSpeckle * 0.28, 0.0, 1.0 ) );
+meadowGrassRgb *= ( 0.84 + 0.28 * strataBumpH + microGrain * 0.8 );
+
+// Unmistakable jet-black forged volcanic basalt (#0B0D11) underground & at island boundary walls
+float exposedBasalt = isBedrock * ( 1.0 - foothillTop );
+vec3 basaltRgb = vec3( 0.043, 0.051, 0.067 ) * ( 0.72 + 0.56 * strataBumpH + microGrain * 0.9 );
+vec3 rockOrBasalt = mix( strataLitRgb, basaltRgb, exposedBasalt );
+diffuseColor.rgb = mix( rockOrBasalt, meadowGrassRgb, grassMask * 0.92 );
+
+float basaltCrystal = smoothstep( 0.82, 0.97, microHash ) * smoothstep( 0.55, 0.92, strataBumpH );
+totalEmissiveRadiance += vec3( 0.032, 0.042, 0.062 ) * basaltCrystal * exposedBasalt;
+float monolithVein = smoothstep( 0.78, 0.96, strataSample.b ) * smoothstep( 0.70, 0.92, strataSample.g ) * sw.w * ( 1.0 - exposedBasalt );
 totalEmissiveRadiance += vec3( 0.06, 0.22, 0.32 ) * monolithVein;`,
         )
         .replace(

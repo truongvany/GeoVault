@@ -49,6 +49,7 @@ import { mulberry32 } from '../engine/prng';
 import { scanRadar } from '../engine/radarEngine';
 import { isInCampZone } from '../engine/siteGenerator';
 import { useGameStore } from '../store/useGameStore';
+import { useSettingsStore } from '../store/settingsStore';
 import {
   worldRuntime,
   type ActiveModalId,
@@ -277,6 +278,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
   const keysDownRef = useRef<Set<string>>(new Set());
   const mouseDownRef = useRef<boolean>(false);
   const primaryPressPendingRef = useRef<boolean>(false);
+  const wasLockedRef = useRef<boolean>(false);
   const ladderHoldSecRef = useRef<number>(0);
   const ladderRetrievedThisHoldRef = useRef<boolean>(false);
   const brushAudioCooldownRef = useRef<number>(0);
@@ -289,6 +291,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
   const lastBatteryMirroredRef = useRef<number>(100);
   const lastRetreatMirroredRef = useRef<number>(0);
   const lastDigProgressMirroredRef = useRef<number>(0);
+  const lastExpeditionMaxDepthRef = useRef<number>(0);
   const entityCounterRef = useRef<number>(1);
   const miningRngRef = useRef(mulberry32((Date.now() >>> 0) || 42));
 
@@ -315,7 +318,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     }
   }, []);
 
-  // Initialize camera Euler order & initial paused state if not pointer-locked yet
+  // Initialize camera Euler order & Museum spawn (stay in 'exploring' unlocked — never auto-open Pause on mount)
   useEffect(() => {
     camera.rotation.order = 'YXZ';
     if (isMuseumMode) {
@@ -332,14 +335,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
         recallHoldTime: 0,
       };
     }
-    if (
-      typeof document !== 'undefined' &&
-      document.pointerLockElement !== gl.domElement &&
-      useGameStore.getState().activeModal === null
-    ) {
-      useGameStore.getState().setUiMode('paused');
-    }
-  }, [camera, gl, isMuseumMode]);
+  }, [camera, isMuseumMode]);
 
   // Release Pointer Lock cleanly whenever a modal opens
   useEffect(() => {
@@ -351,22 +347,14 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     }
   }, [activeModal]);
 
-  // When UI switches to 'exploring' (e.g., clicking Resume in ExplorerHud), attempt safe lock
+  // Clear held movement/click inputs whenever leaving 'exploring' mode (never force requestPointerLock in effect)
   useEffect(() => {
-    if (
-      uiMode === 'exploring' &&
-      activeModal === null &&
-      typeof document !== 'undefined' &&
-      document.pointerLockElement !== gl.domElement
-    ) {
-      requestPointerLockSafe(gl.domElement);
-    }
     if (uiMode !== 'exploring') {
       keysDownRef.current.clear();
       mouseDownRef.current = false;
       primaryPressPendingRef.current = false;
     }
-  }, [uiMode, activeModal, gl]);
+  }, [uiMode]);
 
   // Helpers that compute current eye origin & look direction from physics state
   const getLookRay = (): { origin: Vec3Tuple; dir: Vec3Tuple } => {
@@ -394,6 +382,9 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
       hintedChestId: state.hintedChestId,
     });
     state.setLastRadarScan(scan);
+    for (let i = 0; i < scan.pings.length; i++) {
+      worldRuntime.discoveredChestIds.add(scan.pings[i].chestId);
+    }
     const proximity = scan.nearestPing ? scan.nearestPing.normalizedProximity : 0;
     radarScanAccumRef.current = 0;
     radarPipAccumRef.current = 0;
@@ -480,10 +471,11 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
   // DOM event listeners for Pointer Lock, Mouse Look, Wheel & exact spec.md §1.2 Keybindings
   useEffect(() => {
     const domEl = gl.domElement;
+    wasLockedRef.current = typeof document !== 'undefined' && document.pointerLockElement === domEl;
 
     const handleCanvasClick = (): void => {
       const state = useGameStore.getState();
-      if (state.activeModal !== null) return;
+      if (state.activeModal !== null || state.uiMode !== 'exploring') return;
       if (document.pointerLockElement !== domEl) {
         requestPointerLockSafe(domEl);
       }
@@ -491,6 +483,8 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
 
     const handlePointerLockChange = (): void => {
       const isLocked = document.pointerLockElement === domEl;
+      const wasLocked = wasLockedRef.current;
+      wasLockedRef.current = isLocked;
       const state = useGameStore.getState();
       if (isLocked) {
         if (state.activeModal === null && state.uiMode !== 'exploring') {
@@ -500,7 +494,8 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
         keysDownRef.current.clear();
         mouseDownRef.current = false;
         primaryPressPendingRef.current = false;
-        if (state.activeModal === null) {
+        // Only auto-pause when transitioning FROM locked -> unlocked during active exploration
+        if (wasLocked && state.activeModal === null && state.uiMode === 'exploring') {
           state.setUiMode('paused');
         }
       }
@@ -509,9 +504,15 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     const handleMouseMove = (e: MouseEvent): void => {
       if (document.pointerLockElement !== domEl) return;
       if (useGameStore.getState().uiMode !== 'exploring') return;
+      const { mouseSensitivity, invertY } = useSettingsStore.getState();
+      const sens = MOUSE_SENSITIVITY * mouseSensitivity;
+      const yDir = invertY ? -1 : 1;
       const phys = worldRuntime.playerPhysics;
-      phys.yaw -= e.movementX * MOUSE_SENSITIVITY;
-      phys.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, phys.pitch - e.movementY * MOUSE_SENSITIVITY));
+      phys.yaw -= e.movementX * sens;
+      phys.pitch = Math.max(
+        -PITCH_LIMIT,
+        Math.min(PITCH_LIMIT, phys.pitch - e.movementY * sens * yDir),
+      );
     };
 
     const handleMouseDown = (e: MouseEvent): void => {
@@ -537,12 +538,24 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     };
 
     const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented) return;
       const state = useGameStore.getState();
 
-      // ESC closes active modal cleanly
-      if (e.code === 'Escape' && state.activeModal !== null) {
-        state.closeModal();
-        state.setUiMode('paused');
+      // ESC closes active modal cleanly, or opens Pause when exploring unlocked
+      if (e.code === 'Escape' && !e.repeat) {
+        if (state.activeModal !== null) {
+          e.preventDefault();
+          state.closeModal();
+          return;
+        }
+        if (state.uiMode === 'exploring') {
+          e.preventDefault();
+          if (document.pointerLockElement === domEl) {
+            exitPointerLockSafe();
+          }
+          state.setUiMode('paused');
+          return;
+        }
         return;
       }
 
@@ -639,6 +652,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     window.addEventListener('blur', handleWindowBlur);
 
     return () => {
+      wasLockedRef.current = false;
       domEl.removeEventListener('click', handleCanvasClick);
       document.removeEventListener('pointerlockchange', handlePointerLockChange);
       window.removeEventListener('mousemove', handleMouseMove);
@@ -728,6 +742,19 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
       ) {
         lastRetreatMirroredRef.current = physRes.recallProgress;
         store.setRetreatHoldProgress(physRes.recallProgress);
+      }
+
+      // Throttled expedition max-depth tracking (only dispatches when maxDepthM increases by >= 1m)
+      if (!store.isTestIsland) {
+        const trackedMaxDepth = store.activeExpedition?.maxDepthM ?? 0;
+        if (trackedMaxDepth < lastExpeditionMaxDepthRef.current) {
+          lastExpeditionMaxDepthRef.current = trackedMaxDepth;
+        }
+        const currentDepthM = Math.max(0, Math.round(worldRuntime.surfaceY - physState.position[1]));
+        if (currentDepthM >= lastExpeditionMaxDepthRef.current + 1) {
+          lastExpeditionMaxDepthRef.current = currentDepthM;
+          store.updateExpeditionMaxDepth(currentDepthM);
+        }
       }
     }
 
@@ -830,6 +857,9 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
           hintedChestId: store.hintedChestId,
         });
         store.setLastRadarScan(scan);
+        for (let i = 0; i < scan.pings.length; i++) {
+          worldRuntime.discoveredChestIds.add(scan.pings[i].chestId);
+        }
         if (scan.nearestPing) {
           const prox = scan.nearestPing.normalizedProximity;
           anim.radarProximity = prox;
@@ -1018,6 +1048,14 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
         }
         worldRuntime.pushAudio({ kind: 'dig_carve', stratumId: mineRes.hit.stratumId });
 
+        if (!store.isTestIsland) {
+          const digDepthM = Math.max(0, Math.round(worldRuntime.surfaceY - mineRes.hit.point[1]));
+          store.recordExpeditionDig(digDepthM);
+          if (digDepthM > lastExpeditionMaxDepthRef.current) {
+            lastExpeditionMaxDepthRef.current = digDepthM;
+          }
+        }
+
         if (mineRes.drops) {
           const { coinRf, shardRf, shardKp } = mineRes.drops;
           const totalRf = coinRf + shardRf;
@@ -1128,6 +1166,19 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
           }
         }
       }
+    }
+
+    if (
+      store.activeTool === 'pickaxe' &&
+      miningHit &&
+      miningHit.kind === 'terrain' &&
+      currentDigProgress > 0
+    ) {
+      worldRuntime.digHitPoint = miningHit.point;
+      worldRuntime.digHitNormal = miningHit.normal;
+    } else {
+      worldRuntime.digHitPoint = null;
+      worldRuntime.digHitNormal = null;
     }
 
     if (Math.abs(currentDigProgress - lastDigProgressMirroredRef.current) >= 0.02 || (currentDigProgress === 0 && lastDigProgressMirroredRef.current !== 0)) {

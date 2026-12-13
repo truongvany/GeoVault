@@ -345,4 +345,121 @@ describe('T2.4 — WorldRuntime & Zustand Game Store (worldRuntime.ts, useGameSt
     expect(unboxRes?.artifact.chapterId).toBe('dong_son');
     expect(useGameStore.getState().kp).toBeGreaterThan(0);
   });
+
+  it('tracks ExpeditionSummary on normal island runs, snapshots on island -> hub, and excludes localStorage & isTestIsland', () => {
+    const store = useGameStore.getState();
+    store.setAppScreen('hub');
+    expect(useGameStore.getState().activeExpedition).toBeNull();
+    expect(useGameStore.getState().lastExpeditionSummary).toBeNull();
+
+    // Enter normal island -> initializes ephemeral activeExpedition
+    useGameStore.getState().setAppScreen('island');
+    const started = useGameStore.getState().activeExpedition;
+    expect(started).not.toBeNull();
+    expect(started?.chapterId).toBe('dong_son');
+    expect(started?.voxelsCarved).toBe(0);
+    expect(started?.rfEarned).toBe(0);
+    expect(started?.maxDepthM).toBe(0);
+    expect(started?.chestsExtracted).toEqual([]);
+
+    // Accumulate digs, max depth (monotonic), RF earned, extracted chests, and pickaxe wear
+    useGameStore.getState().recordExpeditionDig(5);
+    useGameStore.getState().recordExpeditionDig(12);
+    useGameStore.getState().updateExpeditionMaxDepth(16);
+    useGameStore.getState().updateExpeditionMaxDepth(8); // Must not decrease maxDepthM
+    useGameStore.getState().addRewards(60, 5);
+    useGameStore.getState().addRewards(45, 0);
+    expect(
+      useGameStore.getState().addExtractedChest({
+        uid: 'exp_chest_1',
+        chapterId: 'dong_son',
+        tier: 'rare_chest',
+        integrity: 96,
+        grade: 'S',
+      }),
+    ).toBe(true);
+    expect(
+      useGameStore.getState().addExtractedChest({
+        uid: 'exp_chest_2',
+        chapterId: 'dong_son',
+        tier: 'common_chest',
+        integrity: 75,
+        grade: 'A',
+      }),
+    ).toBe(true);
+    useGameStore.getState().setEquipmentDurability(30); // 30 / 100 = 30%
+
+    // Return from normal island -> hub produces ExpeditionSummary snapshot
+    useGameStore.getState().setAppScreen('hub');
+    expect(useGameStore.getState().activeExpedition).toBeNull();
+    const summary = useGameStore.getState().lastExpeditionSummary;
+    expect(summary).not.toBeNull();
+    expect(summary?.chapterId).toBe('dong_son');
+    expect(summary?.siteSeed).toBe(1001);
+    expect(summary?.voxelsCarved).toBe(2);
+    expect(summary?.maxDepthM).toBe(16);
+    expect(summary?.rfEarned).toBe(105);
+    expect(summary?.chestsExtracted).toEqual([
+      { tier: 'rare_chest', grade: 'S' },
+      { tier: 'common_chest', grade: 'A' },
+    ]);
+    expect(summary?.pickaxeDurabilityEndPct).toBe(30);
+    expect(summary?.durationSec).toBeGreaterThanOrEqual(0);
+
+    // Ephemeral session fields must NOT be persisted to localStorage
+    useGameStore.getState().saveToStorage();
+    const savedRaw = mem.map.get(SAVE_STORAGE_KEY)!;
+    expect(savedRaw).toBeDefined();
+    expect(savedRaw).not.toContain('activeExpedition');
+    expect(savedRaw).not.toContain('lastExpeditionSummary');
+
+    // Dismiss clears summary cleanly
+    useGameStore.getState().dismissExpeditionSummary();
+    expect(useGameStore.getState().lastExpeditionSummary).toBeNull();
+
+    // Returning from island with zero meaningful activity (< 3m depth, 0 digs/RF/chests) does NOT generate a summary
+    useGameStore.getState().setAppScreen('island');
+    useGameStore.getState().updateExpeditionMaxDepth(2);
+    useGameStore.getState().setAppScreen('hub');
+    expect(useGameStore.getState().lastExpeditionSummary).toBeNull();
+
+    // Reaching depth >= 3m counts as expedition activity and resets cleanly when re-entering island
+    useGameStore.getState().setAppScreen('island');
+    useGameStore.getState().updateExpeditionMaxDepth(4);
+    useGameStore.getState().setAppScreen('hub');
+    expect(useGameStore.getState().lastExpeditionSummary?.maxDepthM).toBe(4);
+
+    // Starting a new island run clears previous summary and resets counters
+    useGameStore.getState().setAppScreen('island');
+    expect(useGameStore.getState().lastExpeditionSummary).toBeNull();
+    expect(useGameStore.getState().activeExpedition?.voxelsCarved).toBe(0);
+    expect(useGameStore.getState().activeExpedition?.maxDepthM).toBe(0);
+    useGameStore.getState().setAppScreen('hub');
+
+    // Test Island (isTestIsland === true) MUST NEVER track or emit ExpeditionSummary
+    useGameStore.getState().enterTestIsland();
+    expect(useGameStore.getState().isTestIsland).toBe(true);
+    expect(useGameStore.getState().activeExpedition).toBeNull();
+    useGameStore.getState().recordExpeditionDig(22);
+    useGameStore.getState().updateExpeditionMaxDepth(30);
+    useGameStore.getState().addRewards(250, 0);
+    useGameStore.getState().addExtractedChest({
+      uid: 'sandbox_chest_1',
+      chapterId: 'dong_son',
+      tier: 'royal_chest',
+      integrity: 100,
+      grade: 'S',
+    });
+    expect(useGameStore.getState().activeExpedition).toBeNull();
+
+    useGameStore.getState().setAppScreen('hub');
+    expect(useGameStore.getState().isTestIsland).toBe(false);
+    expect(useGameStore.getState().lastExpeditionSummary).toBeNull();
+
+    // Direct exitTestIsland() also never produces a summary
+    useGameStore.getState().enterTestIsland();
+    useGameStore.getState().recordExpeditionDig(15);
+    useGameStore.getState().exitTestIsland();
+    expect(useGameStore.getState().lastExpeditionSummary).toBeNull();
+  });
 });

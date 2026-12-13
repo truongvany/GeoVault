@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTER_ORDER, getChapter } from '../../data/chapters';
 import { STRATUM_NUMERIC_ID } from '../../data/strata';
-import { generateSite, isInCampZone } from '../siteGenerator';
+import { computeSurfaceHeightmap, generateSite, isInCampZone } from '../siteGenerator';
 import { getSunLight } from '../voxelLighting';
 import { ISO_LEVEL, voxelIndex, WORLD_D, WORLD_H, WORLD_W } from '../voxelWorld';
 
@@ -18,7 +18,7 @@ describe('T1.5 — Procedural Site Generator (siteGenerator.ts)', () => {
 
       for (const seed of seeds) {
         const site = generateSite(chapterId, seed);
-        expect(site.surfaceY).toBe(cfg.surfaceY);
+        expect(site.surfaceY).toBe(6);
 
         // Exact chest tier counts (14..18 total, all 3 tiers present)
         expect(site.chests.length).toBe(expectedTotal);
@@ -88,30 +88,66 @@ describe('T1.5 — Procedural Site Generator (siteGenerator.ts)', () => {
     expect(present.has(STRATUM_NUMERIC_ID.bedrock)).toBe(true);
   });
 
-  it('guarantees an unobstructed sunlit entrance ramp from camp spawn into the starter cavern', () => {
+  it('generates a broad rolling uncarved mountain (100% solid interior, rock shell + filled soil outcrops) and sunlit foothill spawn', () => {
     const site = generateSite('dong_son', 1001);
     const [sx, sy, sz] = site.spawnPoint;
-    const [ex, ey, ez] = site.entrancePoint;
 
     expect(isInCampZone(site.spawnPoint, site.surfaceY)).toBe(true);
-    expect(isInCampZone([32, 18, 32], site.surfaceY)).toBe(false);
+    expect(isInCampZone([32, 18, 30], site.surfaceY)).toBe(false);
 
-    // Spawn point & head room must be open air & sunlit
+    // Spawn point & head room on South grassy foothill must be open air & sunlit
     expect(site.world.sampleDensity(sx, sy + 0.5, sz)).toBeLessThan(ISO_LEVEL);
     expect(site.world.sampleDensity(sx, sy + 1.5, sz)).toBeLessThan(ISO_LEVEL);
     expect(
-      getSunLight(site.world.light[voxelIndex(Math.round(sx), Math.min(WORLD_H - 1, Math.round(sy + 1)), Math.round(sz))]),
+      getSunLight(
+        site.world.light[
+          voxelIndex(Math.round(sx), Math.min(WORLD_H - 1, Math.round(sy + 1)), Math.round(sz))
+        ],
+      ),
     ).toBeGreaterThan(0);
 
-    // Entrance mouth & descending ramp corridor must be open air & receive sunlight
-    expect(site.world.sampleDensity(ex, ey + 1.0, ez)).toBeLessThan(ISO_LEVEL);
-    expect(
-      getSunLight(site.world.light[voxelIndex(Math.round(ex), Math.round(ey + 1), Math.round(ez))]),
-    ).toBeGreaterThan(0);
+    // 100% SOLID uncarved interior: mountain heart (32, 8..18, 30..42) must have ZERO pre-carved empty cavities
+    for (let z = 30; z <= 42; z += 2) {
+      for (let y = 8; y <= 14; y += 2) {
+        expect(
+          site.world.sampleDensity(32, y, z),
+          `Mountain interior (32,${y},${z}) must start solid`,
+        ).toBeGreaterThanOrEqual(ISO_LEVEL);
+      }
+    }
 
-    // Starter cavern at z=50 should be open air
-    const cavernY = getChapter('dong_son').depthConfig.rammedEarthMinY + 8;
-    expect(site.world.sampleDensity(32, cavernY, 50)).toBeLessThan(ISO_LEVEL);
+    // Visible soil outcrop on South lower slope (around x=32, z=48..50) & rock shell on mountain face
+    let foundSouthSoilOutcrop = false;
+    for (let z = 46; z <= 51; z++) {
+      for (let y = 6; y <= 10; y++) {
+        const mat = site.world.material[voxelIndex(32, y, z)];
+        if (
+          mat === STRATUM_NUMERIC_ID.alluvial_sand ||
+          mat === STRATUM_NUMERIC_ID.rammed_earth
+        ) {
+          foundSouthSoilOutcrop = true;
+        }
+      }
+    }
+    expect(foundSouthSoilOutcrop).toBe(true);
+
+    // Broad rolling mountain heightmap: peak in 22..34, foothills ~6..8, wide elevated footprint
+    const heightmap = computeSurfaceHeightmap(site.world, 32);
+    expect(heightmap.length).toBe(32 * 32);
+    let maxPeak = 0;
+    let minFoothill = WORLD_H;
+    let elevatedCells = 0;
+    for (let i = 0; i < heightmap.length; i++) {
+      expect(Number.isFinite(heightmap[i])).toBe(true);
+      if (heightmap[i] > maxPeak) maxPeak = heightmap[i];
+      if (heightmap[i] < minFoothill) minFoothill = heightmap[i];
+      if (heightmap[i] >= site.surfaceY + 6) elevatedCells++;
+    }
+    expect(maxPeak).toBeGreaterThanOrEqual(22);
+    expect(maxPeak).toBeLessThanOrEqual(34);
+    expect(minFoothill).toBeLessThanOrEqual(8);
+    // Wide massif footprint (at least 20% of the 32x32 map rises >= 6m above foothills)
+    expect(elevatedCells).toBeGreaterThan(200);
   });
 
   it('is 100% deterministic for identical (chapterId, seed)', () => {
@@ -122,5 +158,42 @@ describe('T1.5 — Procedural Site Generator (siteGenerator.ts)', () => {
     expect(siteA.world.density).toEqual(siteB.world.density);
     expect(siteA.world.material).toEqual(siteB.world.material);
     expect(siteA.world.light).toEqual(siteB.world.light);
+  });
+
+  it('enforces unbreakable black basalt bedrock at y <= surfaceY - 3 and outer foothill perimeter while keeping all chests diggable', () => {
+    const site = generateSite('dong_son', 1001);
+    const bedrockFloorMaxY = site.surfaceY - 3; // y <= 3
+
+    // 1. Every voxel at y <= surfaceY - 3 is bedrock and uncarvable by pickaxe & Seismic Bomb (maxRecLv=4)
+    for (let z = 0; z < WORLD_D; z += 4) {
+      for (let x = 0; x < WORLD_W; x += 4) {
+        for (let y = 0; y <= bedrockFloorMaxY; y++) {
+          const idx = voxelIndex(x, y, z);
+          expect(site.world.material[idx]).toBe(STRATUM_NUMERIC_ID.bedrock);
+          expect(site.world.density[idx]).toBe(1.0);
+        }
+      }
+    }
+    const floorDensityBefore = site.world.density[voxelIndex(32, bedrockFloorMaxY, 32)];
+    site.world.carveSphere(32, bedrockFloorMaxY, 32, 3.8, 4, { excludeClay: false });
+    expect(site.world.density[voxelIndex(32, bedrockFloorMaxY, 32)]).toBe(floorDensityBefore);
+    expect(site.world.material[voxelIndex(32, bedrockFloorMaxY, 32)]).toBe(
+      STRATUM_NUMERIC_ID.bedrock,
+    );
+
+    // 2. Surrounding foothill ground outside the mountain base (e.g. near spawn [32, 5, 58]) is bedrock & uncarvable
+    const foothillIdx = voxelIndex(32, 5, 58);
+    expect(site.world.material[foothillIdx]).toBe(STRATUM_NUMERIC_ID.bedrock);
+    const foothillBefore = site.world.density[foothillIdx];
+    site.world.carveSphere(32, 5, 58, 3.8, 4, { excludeClay: false });
+    expect(site.world.density[foothillIdx]).toBe(foothillBefore);
+    expect(site.world.material[foothillIdx]).toBe(STRATUM_NUMERIC_ID.bedrock);
+
+    // 3. All buried chests sit strictly at y >= surfaceY - 2 inside the diggable mountain footprint
+    for (const chest of site.chests) {
+      const [cx, cy, cz] = chest.position;
+      expect(cy).toBeGreaterThanOrEqual(site.surfaceY - 2);
+      expect(Math.hypot(cx - 32, cz - 30)).toBeLessThanOrEqual(24.5);
+    }
   });
 });

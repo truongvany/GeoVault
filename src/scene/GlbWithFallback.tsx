@@ -1,12 +1,14 @@
 /**
  * T3.2 / Hybrid BlenderMCP Asset Loader (`GlbWithFallback`).
  * Per AGENTS.md §2.4 & SKILL.md §1.4:
- * - Resolves optional `.glb` exports from `public/models/<category>/<id>.glb` via `MODEL_MANIFEST`.
- * - Falls back immediately to procedural Three.js geometry with ZERO 404 console spam when
- *   `public/models/` is empty or a file fails to load.
+ * - Reactive manifest store (`useSyncExternalStore`) so components immediately swap from
+ *   procedural fallback to exported Blender `.glb` assets as soon as `manifest.json` loads.
+ * - Supports `artifacts`, `chests`, `tools`, `camp`, and `museum` categories.
+ * - Falls back seamlessly to procedural Three.js geometry with ZERO 404 console spam when
+ *   an asset is absent or fails to load.
  */
 
-import React, { Component, Suspense, useEffect, useMemo } from 'react';
+import React, { Component, Suspense, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 
@@ -15,25 +17,59 @@ export interface ModelManifest {
   chests: Record<string, string>;
   tools: Record<string, string>;
   camp: Record<string, string>;
+  museum: Record<string, string>;
 }
 
-/**
- * Static manifest of exported BlenderMCP `.glb` hero assets.
- * Empty by default so the game runs 100% procedurally with zero failed network requests.
- * Populated as `.glb` assets are exported to `public/models/<category>/<id>.glb`.
- */
 export const MODEL_MANIFEST: ModelManifest = {
   artifacts: {},
   chests: {},
   tools: {},
   camp: {},
+  museum: {},
 };
 
+let manifestVersion = 0;
+const manifestListeners = new Set<() => void>();
+
+function subscribeManifest(listener: () => void): () => void {
+  manifestListeners.add(listener);
+  return () => {
+    manifestListeners.delete(listener);
+  };
+}
+
+function getManifestSnapshot(): number {
+  return manifestVersion;
+}
+
 export function registerModelManifest(partial: Partial<ModelManifest>): void {
-  if (partial.artifacts) Object.assign(MODEL_MANIFEST.artifacts, partial.artifacts);
-  if (partial.chests) Object.assign(MODEL_MANIFEST.chests, partial.chests);
-  if (partial.tools) Object.assign(MODEL_MANIFEST.tools, partial.tools);
-  if (partial.camp) Object.assign(MODEL_MANIFEST.camp, partial.camp);
+  let changed = false;
+  if (partial.artifacts) {
+    Object.assign(MODEL_MANIFEST.artifacts, partial.artifacts);
+    changed = true;
+  }
+  if (partial.chests) {
+    Object.assign(MODEL_MANIFEST.chests, partial.chests);
+    changed = true;
+  }
+  if (partial.tools) {
+    Object.assign(MODEL_MANIFEST.tools, partial.tools);
+    changed = true;
+  }
+  if (partial.camp) {
+    Object.assign(MODEL_MANIFEST.camp, partial.camp);
+    changed = true;
+  }
+  if (partial.museum) {
+    Object.assign(MODEL_MANIFEST.museum, partial.museum);
+    changed = true;
+  }
+  if (changed) {
+    manifestVersion++;
+    for (const listener of manifestListeners) {
+      listener();
+    }
+  }
 }
 
 interface ErrorBoundaryProps {
@@ -127,6 +163,9 @@ export function GlbWithFallback({
   rotation,
   scale,
 }: GlbWithFallbackProps): React.JSX.Element {
+  // Subscribe reactively so components upgrade to GLB as soon as manifest.json resolves
+  useSyncExternalStore(subscribeManifest, getManifestSnapshot, getManifestSnapshot);
+
   const resolvedUrl =
     url ?? (category && assetKey ? MODEL_MANIFEST[category][assetKey] : undefined);
 

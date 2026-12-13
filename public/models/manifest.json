@@ -1,7 +1,54 @@
 {
-  "version": 1,
-  "artifacts": {},
-  "chests": {},
-  "tools": {},
-  "camp": {}
+  "artifacts": {
+    "dong_son_bronze_drum": "/models/artifacts/dong_son_bronze_drum.glb",
+    "dong_son_drum": "/models/artifacts/dong_son_bronze_drum.glb",
+    "dong_son_dagger": "/models/artifacts/dong_son_dagger.glb",
+    "dong_son_bronze_jar": "/models/artifacts/dong_son_bronze_jar.glb",
+    "dong_son_plowshare": "/models/artifacts/dong_son_plowshare.glb",
+    "dong_son_battle_axe": "/models/artifacts/dong_son_battle_axe.glb",
+    "dong_son_bronze_mirror": "/models/artifacts/dong_son_bronze_mirror.glb",
+    "dong_son_earring": "/models/artifacts/dong_son_earring.glb",
+    "dong_son_arrowheads": "/models/artifacts/dong_son_arrowheads.glb",
+    "champa_apsara": "/models/artifacts/champa_apsara.glb",
+    "champa_golden_crown": "/models/artifacts/champa_golden_crown.glb",
+    "champa_tra_kieu_altar": "/models/artifacts/champa_tra_kieu_altar.glb",
+    "champa_garuda_relief": "/models/artifacts/champa_garuda_relief.glb",
+    "champa_linga_yoni": "/models/artifacts/champa_linga_yoni.glb",
+    "champa_kosa_mask": "/models/artifacts/champa_kosa_mask.glb",
+    "champa_go_sanh_vase": "/models/artifacts/champa_go_sanh_vase.glb",
+    "champa_gold_coin": "/models/artifacts/champa_gold_coin.glb",
+    "imperial_gold_seal": "/models/artifacts/imperial_gold_seal.glb",
+    "imperial_royal_scroll": "/models/artifacts/imperial_royal_scroll.glb",
+    "imperial_chu_dau_vase": "/models/artifacts/imperial_chu_dau_vase.glb",
+    "imperial_bodhi_leaf": "/models/artifacts/imperial_bodhi_leaf.glb",
+    "imperial_ceremonial_sword": "/models/artifacts/imperial_ceremonial_sword.glb",
+    "imperial_jade_pendant": "/models/artifacts/imperial_jade_pendant.glb",
+    "imperial_celadon_plate": "/models/artifacts/imperial_celadon_plate.glb",
+    "imperial_bronze_coin": "/models/artifacts/imperial_bronze_coin.glb"
+  },
+  "chests": {
+    "common": "/models/chests/common.glb",
+    "common_chest": "/models/chests/common.glb",
+    "rare": "/models/chests/rare.glb",
+    "rare_chest": "/models/chests/rare.glb",
+    "royal": "/models/chests/royal.glb",
+    "royal_chest": "/models/chests/royal.glb"
+  },
+  "tools": {
+    "pickaxe": "/models/tools/pickaxe.glb",
+    "trowel_brush": "/models/tools/trowel_brush.glb",
+    "radar": "/models/tools/radar.glb",
+    "flashlight": "/models/tools/flashlight.glb",
+    "bomb": "/models/tools/bomb.glb"
+  },
+  "camp": {},
+  "museum": {
+    "rotunda_dome": "/models/museum/rotunda_dome.glb",
+    "rotunda_pillar": "/models/museum/rotunda_pillar.glb",
+    "arch_dong_son": "/models/museum/arch_dong_son.glb",
+    "arch_cham_pa": "/models/museum/arch_cham_pa.glb",
+    "arch_imperial": "/models/museum/arch_imperial.glb",
+    "luxury_vitrine": "/models/museum/luxury_vitrine.glb",
+    "guardian_brazier": "/models/museum/guardian_brazier.glb"
+  }
 }
