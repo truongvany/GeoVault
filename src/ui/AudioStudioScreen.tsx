@@ -388,7 +388,7 @@ export function AudioStudioScreen() {
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#0A0806] text-stone-100">
-      <HeritageBackdrop intensity="subtle" />
+      <HeritageBackdrop chapterId={selectedSceneId === 'cham_pa' || selectedSceneId === 'imperial_citadel' ? selectedSceneId : 'dong_son'} interactiveParallax intensity="subtle" />
 
       <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
         {/* TOP STUDIO CONSOLE HEADER — Single-line Editorial Bar */}
@@ -597,13 +597,13 @@ export function AudioStudioScreen() {
             {/* ============================================================ */}
             {studioTab === 'bgm' && (
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-                {/* Left: 5 Velvet Chill Tracks in ONE Hairline-Divided Panel */}
+                {/* Left: 5 Acoustic Heritage Tracks in ONE Hairline-Divided Panel */}
                 <div className="overflow-hidden rounded-2xl border border-[#D4A359]/20 bg-[#0F0C09]/90 lg:col-span-5">
                   <div className="flex items-center justify-between border-b border-[#D4A359]/16 px-4 py-2.5">
                     <h2 className="font-heritage text-lg font-bold text-[#FEF6E4]">
-                      5 Bản Velvet Chill Đồng Nhất
+                      5 Bản Giao Hưởng Acoustic
                     </h2>
-                    <span className="text-[11px] text-[#A89A89]">Rhodes · Kalimba · Cello</span>
+                    <span className="text-[11px] text-[#A89A89]">Piano · Guitar · Hạc · Sáo</span>
                   </div>
 
                   <div className="divide-y divide-[#D4A359]/14">
@@ -718,10 +718,10 @@ export function AudioStudioScreen() {
                     <div className="grid grid-cols-1 gap-x-6 gap-y-3 px-5 py-3.5 sm:grid-cols-2">
                       {(
                         [
-                          { key: 'drum', label: 'Lớp 1 · Velvet Rhodes Mềm', color: 'accent-amber-400' },
-                          { key: 'melody', label: 'Lớp 2 · Nhịp Gỗ Kalimba', color: 'accent-amber-300' },
-                          { key: 'pad', label: 'Lớp 3 · Dàn Cello Trầm Ấm', color: 'accent-teal-400' },
-                          { key: 'ambience', label: 'Lớp 4 · Không Gian Hang Sâu', color: 'accent-cyan-400' },
+                          { key: 'drum', label: 'Lớp 1 · Grand Piano Chủ Đạo', color: 'accent-amber-400' },
+                          { key: 'melody', label: 'Lớp 2 · Guitar Nylon & Đàn Hạc', color: 'accent-amber-300' },
+                          { key: 'pad', label: 'Lớp 3 · Dàn Dây Thoáng & Sáo', color: 'accent-teal-400' },
+                          { key: 'ambience', label: 'Lớp 4 · Suối Ngầm Hang Đá', color: 'accent-cyan-400' },
                         ] as const
                       ).map((row) => (
                         <div key={row.key} className="space-y-1.5">

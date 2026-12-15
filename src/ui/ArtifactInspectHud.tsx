@@ -9,12 +9,13 @@
  * - Displays [ESC / E] ONLY in 3D museum (`appScreen === 'museum_3d'`)
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Award,
   BookOpen,
   Calendar,
   Compass,
+  FileText,
   Layers,
   Lock,
   Pickaxe,
@@ -22,6 +23,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { storyNarrator } from '../audio/storyNarrator';
 import { getArtifactById } from '../data/artifacts';
 import { getChapter } from '../data/chapters';
 import {
@@ -42,6 +44,7 @@ import type {
   QualityGrade,
 } from '../types/game';
 import { ArtifactEmblemSvg } from './components/ArtifactEmblemSvg';
+import { ArtifactStoryReader } from './components/ArtifactStoryReader';
 
 const RARITY_STYLES: Record<
   ArtifactRarity,
@@ -136,15 +139,27 @@ export function ArtifactInspectHud() {
   const appScreen = useGameStore((s) => s.appScreen);
   const unlockedChapters = useGameStore((s) => s.unlockedChapters);
   const pickaxeLevel = useGameStore((s) => s.equipment.pickaxeLevel);
+  const openModal = useGameStore((s) => s.openModal);
   const closeModal = useGameStore((s) => s.closeModal);
+
+  const [dossierTab, setDossierTab] = useState<'story' | 'specs'>('story');
 
   const is3DMuseum = appScreen === 'museum_3d';
 
   useEffect(() => {
-    if (activeModal !== 'artifact_inspect') return;
+    setDossierTab('story');
+    storyNarrator.stop();
+  }, [inspectArtifactId]);
+
+  useEffect(() => {
+    if (activeModal !== 'artifact_inspect') {
+      storyNarrator.stop();
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || (is3DMuseum && e.code === 'KeyE')) {
         e.preventDefault();
+        storyNarrator.stop();
         closeModal();
       }
     };
@@ -193,7 +208,9 @@ export function ArtifactInspectHud() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="artifact-inspect-title"
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#D4A359]/30 bg-[#0E0B08] text-stone-100 shadow-[0_28px_84px_rgba(0,0,0,0.85)]"
+        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-[#D4A359]/30 bg-[#0E0B08] text-stone-100 shadow-[0_28px_84px_rgba(0,0,0,0.85)] ${
+          entry ? 'max-w-5xl' : 'max-w-3xl'
+        }`}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-[#D4A359]/18 bg-[#0A0806] px-6 py-4">
@@ -209,7 +226,7 @@ export function ArtifactInspectHud() {
 
             <h2
               id="artifact-inspect-title"
-              className="font-heritage text-2xl leading-tight font-bold text-[#FEF6E4] sm:text-3xl"
+              className="font-heritage text-2xl leading-[1.2] font-semibold text-[#FEF6E4] sm:text-[28px]"
             >
               {entry ? artifact.nameVi : `Hồ sơ gợi ý · ${chapter.shortNameVi}`}
             </h2>
@@ -226,7 +243,7 @@ export function ArtifactInspectHud() {
         </div>
 
         {/* Body — Clean 2-Column Editorial Split with Hairline Divider (Zero Nested Boxes) */}
-        <div className="grid flex-1 grid-cols-1 divide-y divide-[#D4A359]/16 overflow-y-auto md:grid-cols-12 md:divide-x md:divide-y-0">
+        <div className="grid flex-1 grid-cols-1 divide-y divide-[#D4A359]/16 overflow-y-auto overscroll-contain md:grid-cols-12 md:divide-x md:divide-y-0">
           {/* Left Stage: 3D Preview OR Archaeological Silhouette & Depth Profile */}
           <div className="flex flex-col justify-between p-5 sm:p-6 md:col-span-5">
             {entry ? (
@@ -293,69 +310,122 @@ export function ArtifactInspectHud() {
             )}
           </div>
 
-          {/* Right Dossier: Encyclopedia Card OR Real Archaeological Clues */}
-          <div className="flex flex-col justify-between gap-5 p-5 sm:p-6 md:col-span-7">
+          {/* Right Dossier: 3-Act Story & Encyclopedia Card OR Real Archaeological Clues */}
+          <div className="flex flex-col justify-between gap-4 p-5 sm:p-6 md:col-span-7">
             {entry ? (
-              <>
-                <div className="divide-y divide-[#D4A359]/14">
-                  {/* Grade & Metadata */}
-                  <div className="space-y-2.5 pb-4">
-                    <div
-                      className={`inline-flex items-center gap-2 text-sm font-bold ${GRADE_BADGES[entry.bestGrade].cls}`}
+              <div className="flex flex-col gap-4">
+                {/* Clean Hairline Mode Switcher: 3-Act Story vs Archaeological Dossier */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D4A359]/18">
+                  <div className="flex items-center gap-5" role="tablist" aria-label="Chế độ xem hồ sơ cổ vật">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={dossierTab === 'story'}
+                      onClick={() => setDossierTab('story')}
+                      className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+                        dossierTab === 'story'
+                          ? 'text-[#FDE68A]'
+                          : 'text-[#9C8E7D] hover:text-[#EAE0D2]'
+                      }`}
                     >
-                      <Award className="h-4.5 w-4.5" />
-                      <span>{GRADE_BADGES[entry.bestGrade].label}</span>
-                    </div>
-
-                    <div className="space-y-1.5 text-sm text-[#CFC3B4]">
-                      <p className="flex items-start gap-2">
-                        <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#D4A359]" />
-                        <span>
-                          <strong className="text-[#FEF6E4]">Niên đại:</strong> {artifact.eraVi}
-                        </span>
-                      </p>
-                      <p className="flex items-start gap-2">
-                        <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#D4A359]" />
-                        <span>
-                          <strong className="text-[#FEF6E4]">Chất liệu:</strong>{' '}
-                          {artifact.materialVi}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Historical Summary */}
-                  <div className="py-4">
-                    <h3 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4A359]">
                       <BookOpen className="h-3.5 w-3.5" />
-                      Hồ sơ bách khoa sử học
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[#E2D6C5]">{artifact.summaryVi}</p>
+                      Câu Chuyện 3 Hồi
+                      {dossierTab === 'story' && (
+                        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={dossierTab === 'specs'}
+                      onClick={() => setDossierTab('specs')}
+                      className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+                        dossierTab === 'specs'
+                          ? 'text-[#FDE68A]'
+                          : 'text-[#9C8E7D] hover:text-[#EAE0D2]'
+                      }`}
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      Hồ Sơ Khảo Cổ
+                      {dossierTab === 'specs' && (
+                        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]" />
+                      )}
+                    </button>
                   </div>
 
-                  {/* Discovery Telemetry */}
-                  <div className="space-y-2 pt-4 text-xs text-[#A89A89] tabular-nums">
-                    <div className="flex items-center justify-between">
-                      <span>Số lần khai quật</span>
-                      <span className="font-semibold text-[#FEF6E4]">
-                        {entry.discoveredCount} lần
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span>Phát hiện lần đầu</span>
-                      <span className="font-medium text-[#D8CCC0]">
-                        {new Date(entry.firstFoundAt).toLocaleDateString('vi-VN')}
-                      </span>
-                    </div>
-                    {entry.bestGrade !== 'S' && (
-                      <p className="border-l-2 border-[#D4A359]/60 pl-3 pt-0.5 text-xs leading-relaxed text-[#E5B567]">
-                        Mẹo nâng Hạng S: Dùng Bay &amp; Chổi [2] bóc sạch Đất sét bảo quản (nguyên
-                        vẹn ≥ 90%) để mở khóa hào quang vàng và tối đa Điểm Tri Thức.
-                      </p>
-                    )}
-                  </div>
+                  <span className={`pb-2 text-xs font-bold ${GRADE_BADGES[entry.bestGrade].cls}`}>
+                    {GRADE_BADGES[entry.bestGrade].label}
+                  </span>
                 </div>
-              </>
+
+                {dossierTab === 'story' ? (
+                  <ArtifactStoryReader
+                    artifactId={artifact.id}
+                    compact
+                    onSelectArtifact={(nextId) => openModal('artifact_inspect', nextId)}
+                  />
+                ) : (
+                  <div className="divide-y divide-[#D4A359]/14">
+                    {/* Grade & Metadata */}
+                    <div className="space-y-2.5 pb-4">
+                      <div
+                        className={`inline-flex items-center gap-2 text-sm font-bold ${GRADE_BADGES[entry.bestGrade].cls}`}
+                      >
+                        <Award className="h-4.5 w-4.5" />
+                        <span>{GRADE_BADGES[entry.bestGrade].label}</span>
+                      </div>
+
+                      <div className="space-y-1.5 text-sm text-[#CFC3B4]">
+                        <p className="flex items-start gap-2">
+                          <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#D4A359]" />
+                          <span>
+                            <strong className="text-[#FEF6E4]">Niên đại:</strong> {artifact.eraVi}
+                          </span>
+                        </p>
+                        <p className="flex items-start gap-2">
+                          <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#D4A359]" />
+                          <span>
+                            <strong className="text-[#FEF6E4]">Chất liệu:</strong>{' '}
+                            {artifact.materialVi}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Historical Summary */}
+                    <div className="py-4">
+                      <h3 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4A359]">
+                        <BookOpen className="h-3.5 w-3.5" />
+                        Tóm tắt bách khoa sử học
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#E2D6C5]">{artifact.summaryVi}</p>
+                    </div>
+
+                    {/* Discovery Telemetry */}
+                    <div className="space-y-2 pt-4 text-xs text-[#A89A89] tabular-nums">
+                      <div className="flex items-center justify-between">
+                        <span>Số lần khai quật</span>
+                        <span className="font-semibold text-[#FEF6E4]">
+                          {entry.discoveredCount} lần
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Phát hiện lần đầu</span>
+                        <span className="font-medium text-[#D8CCC0]">
+                          {new Date(entry.firstFoundAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      </div>
+                      {entry.bestGrade !== 'S' && (
+                        <p className="border-l-2 border-[#D4A359]/60 pl-3 pt-0.5 text-xs leading-relaxed text-[#E5B567]">
+                          Mẹo nâng Hạng S: Dùng Bay &amp; Chổi [2] bóc sạch Đất sét bảo quản (nguyên
+                          vẹn ≥ 90%) để mở khóa hào quang vàng và tối đa Điểm Tri Thức.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="divide-y divide-[#D4A359]/14">
                 {/* Clue 1: Chapter & Era */}

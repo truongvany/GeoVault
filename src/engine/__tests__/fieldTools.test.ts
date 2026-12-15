@@ -30,7 +30,7 @@ function makeEquipment(overrides: Partial<EquipmentState> = {}): EquipmentState 
 }
 
 describe('T2.3 — Field Toolkit Engines (radarEngine, bombEngine, fieldToolsEngine)', () => {
-  it('scans chests progressively across Radar Lv.1–Lv.5 and always includes hintedChestId', () => {
+  it('scans chests progressively across Radar Lv.1–Lv.5 in pure Hot-Cold mode (no direction, no X-ray, no free hint bypass)', () => {
     const chests: BuriedChest[] = [
       {
         id: 'chest_near',
@@ -61,10 +61,10 @@ describe('T2.3 — Field Toolkit Engines (radarEngine, bombEngine, fieldToolsEng
       },
     ];
 
-    // Lv.1 (6m) without hint -> detects nothing
+    // Lv.1 (6m) -> detects nothing
     const scanLv1 = scanRadar({
       playerPos: [32, 20, 32],
-      playerYaw: 0, // facing -Z
+      playerYaw: 0,
       chests,
       radarLevel: 1,
       hintedChestId: null,
@@ -83,7 +83,7 @@ describe('T2.3 — Field Toolkit Engines (radarEngine, bombEngine, fieldToolsEng
     });
     expect(scanLv3.pings).toHaveLength(0);
 
-    // Lv.4 (22m) detects 18m chest with direction, distance & tier color, but no X-ray worldPosition
+    // Lv.4 (22m) detects 18m chest with Hot-Cold proximity, distance & tier color — ZERO direction or X-ray
     const scanLv4 = scanRadar({
       playerPos: [32, 20, 32],
       playerYaw: 0,
@@ -93,12 +93,13 @@ describe('T2.3 — Field Toolkit Engines (radarEngine, bombEngine, fieldToolsEng
     });
     expect(scanLv4.pings).toHaveLength(1);
     expect(scanLv4.pings[0].chestId).toBe('chest_near');
-    expect(scanLv4.pings[0].relativeAngleRad).toBeCloseTo(0, 3);
+    expect(scanLv4.pings[0].relativeAngleRad).toBeNull();
+    expect(scanLv4.pings[0].verticalHint).toBeNull();
     expect(scanLv4.pings[0].distanceM).toBeCloseTo(18, 3);
     expect(scanLv4.pings[0].tier).toBe('rare_chest');
     expect(scanLv4.pings[0].worldPosition).toBeNull();
 
-    // Lv.5 (30m) returns X-ray worldPosition
+    // Lv.5 (30m) expands radius without leaking 3D X-ray worldPosition
     const scanLv5 = scanRadar({
       playerPos: [32, 20, 32],
       playerYaw: 0,
@@ -106,9 +107,11 @@ describe('T2.3 — Field Toolkit Engines (radarEngine, bombEngine, fieldToolsEng
       radarLevel: 5,
       hintedChestId: null,
     });
-    expect(scanLv5.pings[0].worldPosition).toEqual([32, 20, 14]);
+    expect(scanLv5.scanRadiusM).toBe(30);
+    expect(scanLv5.pings[0].worldPosition).toBeNull();
+    expect(scanLv5.pings[0].relativeAngleRad).toBeNull();
 
-    // Hinted chest override at Lv.1 (> 40m away still detected with direction)
+    // Passing a legacy hintedChestId NEVER bypasses scanRadiusM in M13 pure exploration mode
     const scanHint = scanRadar({
       playerPos: [32, 20, 32],
       playerYaw: 0,
@@ -116,11 +119,7 @@ describe('T2.3 — Field Toolkit Engines (radarEngine, bombEngine, fieldToolsEng
       radarLevel: 1,
       hintedChestId: 'chest_far_hint',
     });
-    expect(scanHint.pings).toHaveLength(1);
-    expect(scanHint.pings[0].chestId).toBe('chest_far_hint');
-    expect(scanHint.pings[0].isHinted).toBe(true);
-    expect(scanHint.pings[0].relativeAngleRad).not.toBeNull();
-    expect(scanHint.pings[0].verticalHint).toBe('below');
+    expect(scanHint.pings).toHaveLength(0);
   });
 
   it('distinguishes bomb_standard vs bomb_seismic on sealed_monolith and applies -40% chest blast damage <= 3.5m', () => {

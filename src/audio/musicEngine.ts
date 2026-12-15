@@ -33,6 +33,7 @@ class MusicEngine {
   private activeSource: AudioBufferSourceNode | null = null;
   private activeSourceGain: GainNode | null = null;
   private pendingSceneId: BgmSceneId | null = null;
+  private narrationDucked = false;
 
   // Cave Depth Ambience loop state
   private ambSource: AudioBufferSourceNode | null = null;
@@ -190,7 +191,7 @@ class MusicEngine {
 
       const gain = graph.ctx.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(1.0, now + fadeSec);
+      gain.gain.linearRampToValueAtTime(this.narrationDucked ? 0.28 : 1.0, now + fadeSec);
 
       src.connect(gain);
       gain.connect(graph.bgmGain);
@@ -434,25 +435,25 @@ class MusicEngine {
     durSec: number,
     gainPeak: number,
   ): void {
-    // Pure velvety sine + subtle warm 2nd harmonic, lowpassed softly at 1150 Hz (zero harshness)
+    // Crisp, bright Acoustic Piano / Felt-Piano tone (clean natural harmonics up to 4.2 kHz, zero mud)
     const osc1 = ctx.createOscillator();
-    osc1.type = 'sine';
+    osc1.type = 'triangle';
     osc1.frequency.setValueAtTime(freq, startTime);
 
     const osc2 = ctx.createOscillator();
     osc2.type = 'sine';
     osc2.frequency.setValueAtTime(freq * 2.0, startTime);
     const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.16, startTime);
-    g2.gain.exponentialRampToValueAtTime(0.01, startTime + Math.min(0.9, durSec));
+    g2.gain.setValueAtTime(0.24, startTime);
+    g2.gain.exponentialRampToValueAtTime(0.015, startTime + Math.min(1.1, durSec));
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1150, startTime);
+    lp.frequency.setValueAtTime(4200, startTime);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(gainPeak, startTime + 0.022);
+    env.gain.linearRampToValueAtTime(gainPeak, startTime + 0.012);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + durSec);
 
     osc1.connect(lp);
@@ -477,18 +478,19 @@ class MusicEngine {
     durSec: number,
     gainPeak: number,
   ): void {
-    // Round wooden marimba/kalimba tone (< 980 Hz, warm thumb knock)
+    // Bright plucked Nylon Guitar / Harp acoustic voice (natural brilliance up to 3.4 kHz)
     const osc = ctx.createOscillator();
-    osc.type = 'sine';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, startTime);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(980, startTime);
+    lp.frequency.setValueAtTime(3400, startTime);
+    lp.frequency.exponentialRampToValueAtTime(1100, startTime + Math.min(0.6, durSec));
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(gainPeak, startTime + 0.009);
+    env.gain.linearRampToValueAtTime(gainPeak, startTime + 0.006);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + durSec);
 
     osc.connect(lp);
@@ -509,34 +511,36 @@ class MusicEngine {
     durSec: number,
     gainPeak: number,
   ): void {
-    // ZERO sawtooth! Dual warm detuned sine + soft triangle through 540 Hz cashmere lowpass
-    const detunes = [-5, 5];
-    detunes.forEach((cents) => {
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, startTime);
-      osc.detune.setValueAtTime(cents, startTime);
+    // Airy upper-register chamber strings halo (high-passed > 180 Hz so ZERO booming horror drone!)
+    const airyFreq = freq < 220 ? freq * 2.0 : freq;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(airyFreq, startTime);
 
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(540, startTime);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(180, startTime);
 
-      const env = ctx.createGain();
-      const att = Math.min(durSec * 0.36, 1.25);
-      const rel = Math.min(durSec * 0.42, 1.45);
-      env.gain.setValueAtTime(0.0001, startTime);
-      env.gain.linearRampToValueAtTime(gainPeak * 0.5, startTime + att);
-      env.gain.setValueAtTime(gainPeak * 0.5, Math.max(startTime + att, startTime + durSec - rel));
-      env.gain.linearRampToValueAtTime(0.0001, startTime + durSec);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, startTime);
 
-      osc.connect(lp);
-      lp.connect(env);
-      env.connect(dest);
-      env.connect(reverb);
+    const env = ctx.createGain();
+    const att = Math.min(durSec * 0.35, 0.9);
+    const rel = Math.min(durSec * 0.4, 1.1);
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(gainPeak * 0.42, startTime + att);
+    env.gain.setValueAtTime(gainPeak * 0.42, Math.max(startTime + att, startTime + durSec - rel));
+    env.gain.linearRampToValueAtTime(0.0001, startTime + durSec);
 
-      osc.start(startTime);
-      osc.stop(startTime + durSec + 0.08);
-    });
+    osc.connect(hp);
+    hp.connect(lp);
+    lp.connect(env);
+    env.connect(dest);
+    env.connect(reverb);
+
+    osc.start(startTime);
+    osc.stop(startTime + durSec + 0.08);
   }
 
   private triggerSequencerStep(): void {
@@ -646,7 +650,23 @@ class MusicEngine {
     this.padOscs = [];
   }
 
+  /** Smoothly ducks BGM volume (~28%) while Vietnamese historical narration is speaking. */
+  setNarrationDucking(active: boolean): void {
+    this.narrationDucked = active;
+    const graph = soundSynth.getAudioGraph();
+    if (!graph || !this.activeSourceGain) return;
+    const now = graph.ctx.currentTime;
+    const target = active ? 0.28 : 1.0;
+    try {
+      this.activeSourceGain.gain.cancelScheduledValues(now);
+      this.activeSourceGain.gain.setTargetAtTime(target, now, 0.18);
+    } catch {
+      // Ignore audio node state error
+    }
+  }
+
   dispose(): void {
+    this.narrationDucked = false;
     this.stopSequencer();
     this.stopGameBgm(0);
     this.stopAmbience(0);

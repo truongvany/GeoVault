@@ -3,11 +3,16 @@
 :root {
   --gv-obsidian: #0b0907;
   --gv-slate: #17120e;
+  --gv-surface: #13100d;
+  --gv-surface-elevated: #1a1511;
   --gv-bronze: #d4a359;
   --gv-bronze-deep: #8c6226;
   --gv-amber: #f59e0b;
   --gv-jade: #2dd4bf;
   --gv-verdigris: #2b5b4e;
+  --gv-font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --gv-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --gv-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
@@ -19,11 +24,209 @@ body,
   padding: 0;
   overflow: hidden;
   background-color: var(--gv-obsidian);
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--gv-font-sans);
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
 }
 
 .font-heritage {
-  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-family: var(--gv-font-serif);
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+
+.font-mono {
+  font-family: var(--gv-font-mono);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Museum editorial frosted obsidian glass panel (M17: 78% depth letting living heritage glow softly behind) */
+.bento-panel {
+  position: relative;
+  background: linear-gradient(165deg, rgba(20, 16, 13, 0.80) 0%, rgba(12, 10, 8, 0.86) 100%);
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  border: 1px solid rgba(212, 163, 89, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 243, 199, 0.11),
+    0 18px 44px rgba(0, 0, 0, 0.54);
+  transition:
+    border-color 200ms ease-out,
+    box-shadow 200ms ease-out,
+    background-color 200ms ease-out,
+    transform 150ms ease-out;
+}
+
+.bento-panel-interactive {
+  background:
+    radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(212, 163, 89, 0.13),
+      transparent 66%
+    ),
+    linear-gradient(165deg, rgba(20, 16, 13, 0.80) 0%, rgba(12, 10, 8, 0.86) 100%);
+}
+
+.bento-panel-jade {
+  background:
+    radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(45, 212, 191, 0.13),
+      transparent 66%
+    ),
+    linear-gradient(165deg, rgba(16, 20, 18, 0.80) 0%, rgba(10, 13, 12, 0.86) 100%);
+}
+
+@media (hover: hover) {
+  .bento-panel-interactive:hover {
+    border-color: rgba(212, 163, 89, 0.50);
+    box-shadow:
+      inset 0 1px 0 rgba(254, 243, 199, 0.18),
+      0 22px 54px rgba(0, 0, 0, 0.66);
+  }
+  .bento-panel-jade:hover {
+    border-color: rgba(45, 212, 191, 0.48);
+    box-shadow:
+      inset 0 1px 0 rgba(153, 246, 228, 0.17),
+      0 22px 54px rgba(0, 0, 0, 0.66);
+  }
+}
+
+/* Uniform tactile button press scale (better-motion: 0.96 over 150ms ease-out, never on disabled) */
+.btn-press {
+  transition-property: transform, filter, background-color, border-color, color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-press:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+@keyframes voice-eq-pulse {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-voice-eq {
+  transform-origin: bottom center;
+  animation: voice-eq-pulse var(--eq-dur, 0.72s) ease-in-out var(--eq-delay, 0s) infinite;
+}
+
+.animate-orbit-slow {
+  animation: orbit-slow 28s linear infinite;
+}
+
+/* ============================================================================ */
+/* M19 — AAA 4-CORNER CHAMFERED HERITAGE RPG LOBBY HUD                          */
+/* ============================================================================ */
+
+.rpg-corner-panel {
+  position: relative;
+  background: linear-gradient(155deg, rgba(19, 15, 11, 0.80) 0%, rgba(10, 8, 6, 0.88) 100%);
+  backdrop-filter: blur(14px) saturate(1.18);
+  -webkit-backdrop-filter: blur(14px) saturate(1.18);
+  border: 1px solid rgba(212, 163, 89, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 243, 199, 0.14),
+    0 14px 36px rgba(0, 0, 0, 0.56);
+  clip-path: polygon(
+    12px 0%,
+    100% 0%,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0% 100%,
+    0% 12px
+  );
+}
+
+.rpg-rail-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(20, 15, 11, 0.82) 0%, rgba(12, 10, 8, 0.58) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 163, 89, 0.20);
+  border-left: 2.5px solid rgba(212, 163, 89, 0.52);
+  clip-path: polygon(0% 0%, calc(100% - 10px) 0%, 100% 10px, 100% 100%, 0% 100%);
+  transition:
+    transform 180ms ease-out,
+    border-color 180ms ease-out,
+    background-color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+@media (hover: hover) {
+  .rpg-rail-btn:hover {
+    transform: translateX(5px);
+    border-color: rgba(253, 230, 138, 0.55);
+    border-left-color: #f59e0b;
+    background: linear-gradient(90deg, rgba(38, 28, 16, 0.90) 0%, rgba(18, 14, 10, 0.72) 100%);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), -4px 0 18px rgba(245, 158, 11, 0.22);
+  }
+}
+
+.rpg-rail-btn-jade {
+  border-left-color: rgba(45, 212, 191, 0.65);
+}
+
+@media (hover: hover) {
+  .rpg-rail-btn-jade:hover {
+    border-color: rgba(94, 234, 212, 0.55);
+    border-left-color: #2dd4bf;
+    background: linear-gradient(90deg, rgba(16, 36, 32, 0.90) 0%, rgba(11, 18, 17, 0.72) 100%);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), -4px 0 18px rgba(45, 212, 191, 0.22);
+  }
+}
+
+.rpg-play-cta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #c28e36 0%, #f2bd4e 46%, #d98e1e 100%);
+  clip-path: polygon(
+    14px 0%,
+    100% 0%,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0% 100%,
+    0% 14px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.65),
+    0 14px 38px rgba(212, 163, 89, 0.38);
+  transition:
+    transform 150ms ease-out,
+    filter 180ms ease-out,
+    box-shadow 200ms ease-out;
+}
+
+@media (hover: hover) {
+  .rpg-play-cta:hover {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 230, 0.8),
+      0 18px 46px rgba(245, 178, 60, 0.52);
+  }
+}
+
+.rpg-play-cta:active {
+  transform: scale(0.96);
 }
 
 /* ============================================================================ */
@@ -35,21 +238,21 @@ body,
   overflow: hidden;
   background:
     radial-gradient(
-      280px circle at var(--mx, 50%) var(--my, 0%),
+      300px circle at var(--mx, 50%) var(--my, 0%),
       rgba(212, 163, 89, 0.14),
       transparent 65%
     ),
-    linear-gradient(165deg, rgba(28, 21, 16, 0.94) 0%, rgba(16, 12, 9, 0.97) 58%, rgba(11, 9, 7, 0.99) 100%);
-  border: 1px solid rgba(212, 163, 89, 0.28);
+    linear-gradient(165deg, rgba(22, 17, 13, 0.80) 0%, rgba(13, 10, 8, 0.86) 62%, rgba(10, 8, 6, 0.88) 100%);
+  backdrop-filter: blur(14px) saturate(1.12);
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  border: 1px solid rgba(212, 163, 89, 0.24);
   box-shadow:
-    inset 0 0 0 1px rgba(212, 163, 89, 0.1),
-    inset 0 1px 0 rgba(254, 243, 199, 0.14),
-    inset 0 -18px 34px rgba(0, 0, 0, 0.45),
-    0 20px 52px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(254, 243, 199, 0.11),
+    0 18px 46px rgba(0, 0, 0, 0.56);
   transition:
-    border-color 240ms ease,
-    box-shadow 240ms ease,
-    transform 240ms ease;
+    border-color 220ms ease-out,
+    box-shadow 220ms ease-out,
+    transform 200ms ease-out;
 }
 
 .heritage-stone-card::before {
@@ -209,11 +412,45 @@ body,
   will-change: transform, opacity;
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes phone-rotate-landscape {
+  0%,
+  18% {
+    transform: rotate(0deg);
+  }
+  48%,
+  72% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.safe-area-hud {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-spin-drum,
   .animate-spin-drum-reverse,
   .animate-dust-float,
-  .animate-drum-flare {
+  .animate-drum-flare,
+  .animate-voice-eq,
+  .animate-orbit-slow {
     animation: none !important;
   }
   .bronze-sheen::after {

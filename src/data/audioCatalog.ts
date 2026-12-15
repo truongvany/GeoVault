@@ -1,8 +1,8 @@
 /**
- * audioCatalog.ts — Canonical GeoVault Velvet Chill Orchestra Catalog (Track A Pure TypeScript).
- * All 5 tracks share ONE velvety-soft acoustic world (F Major / D Minor / Bb Major):
- *   Warm Velvet Rhodes + Wooden Kalimba flowing 6/8 & 4/4 pulse + Velvet Cello Formant Choir.
- * Strictly capped in the warm singing register (<= 392 Hz G4) — zero piercing high frequencies.
+ * audioCatalog.ts — Canonical GeoVault Acoustic Heritage Orchestra Catalog (Track A Pure TypeScript).
+ * Rendered from real sampled instruments via FluidSynth 2.6 + MuseScore General SoundFont
+ * (Acoustic Grand Piano, Nylon Guitar, Orchestral Harp, Wood Flute, Marimba, Celesta & airy Strings).
+ * Bright, airy "Minecraft C418 x Studio Ghibli x Vietnamese Pentatonic" sound world — zero mud or clipping.
  */
 
 import type { AudioEvent } from '../store/worldRuntime';
@@ -18,9 +18,9 @@ export type SfxCategoryId = 'excavation' | 'delicate' | 'radar' | 'tools' | 'rel
 
 export interface ChordVoicing {
   bassHz: number;
-  /** 4 warm mid-register notes (C3–D4, 130–293 Hz) for continuous flowing Kalimba/Rhodes arpeggio */
+  /** 4 clear acoustic mid-register arpeggio notes (C4–B4) for Nylon Guitar / Harp / Piano */
   stringsHz: readonly number[];
-  /** Warm singing melody notes (A3–G4, 220–392 Hz) */
+  /** Bright lyrical melody notes (G4–G5) for Acoustic Grand Piano / Wood Flute */
   melodyHz: readonly number[];
 }
 
@@ -52,102 +52,102 @@ export interface SfxPadDef {
 export const BGM_SCENES: readonly BgmSceneDef[] = [
   {
     id: 'hub',
-    nameVi: 'Sảnh Chính · Ánh Đèn Bảo Tàng',
-    eraVi: 'F Major · 6/8 Waltz · 66 BPM',
+    nameVi: 'Sảnh Chính · Nắng Sớm Bảo Tàng',
+    eraVi: 'C Major · 3/4 Waltz · 84 BPM',
     descriptionVi:
-      'Nhịp 6/8 lững lờ êm như nước chảy với Rhodes mềm, Gỗ Kalimba trầm và Dàn Cello ấm bọc trọn phòng hòa nhạc.',
-    instrumentsVi: 'Velvet Rhodes · Gỗ Kalimba Trầm · Dàn Cello Mềm',
+      'Giai điệu Waltz sáng trong, thư thái kiểu Ghibli với Acoustic Grand Piano thu âm thật, Guitar dây nylon rải mượt, Đàn Hạc và Sáo gỗ.',
+    instrumentsVi: 'Acoustic Grand Piano · Guitar Nylon · Đàn Hạc · Sáo Gỗ',
     fileUrl: '/audio/bgm_hub.mp3',
-    defaultBpm: 66,
+    defaultBpm: 84,
     meter: '6/8',
     chords: [
-      { bassHz: 87.31, stringsHz: [130.81, 164.81, 196.0, 220.0], melodyHz: [261.63, 329.63] }, // Fmaj9
-      { bassHz: 73.42, stringsHz: [110.0, 130.81, 164.81, 174.61], melodyHz: [349.23, 329.63] }, // Dm9
-      { bassHz: 116.54, stringsHz: [174.61, 220.0, 261.63, 293.66], melodyHz: [293.66, 261.63] }, // Bbmaj9
-      { bassHz: 65.41, stringsHz: [130.81, 146.83, 164.81, 196.0], melodyHz: [220.0, 196.0] }, // C6/9
+      { bassHz: 130.81, stringsHz: [196.0, 261.63, 329.63, 493.88], melodyHz: [659.25, 587.33] }, // Cmaj7
+      { bassHz: 110.0, stringsHz: [164.81, 220.0, 261.63, 392.0], melodyHz: [523.25, 440.0] }, // Am7
+      { bassHz: 174.61, stringsHz: [261.63, 349.23, 440.0, 659.25], melodyHz: [523.25, 659.25] }, // Fmaj7
+      { bassHz: 196.0, stringsHz: [293.66, 392.0, 493.88, 659.25], melodyHz: [587.33, 523.25] }, // G6
     ],
-    scaleHz: [174.61, 196.0, 220.0, 261.63, 293.66, 349.23],
-    rootHz: 87.31,
+    scaleHz: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
+    rootHz: 130.81,
     accentColor: '#D4A359',
   },
   {
     id: 'dong_son',
     nameVi: 'Chương 1 · Sương Sớm Văn Lang',
-    eraVi: 'F Major · 4/4 Chảy Mượt · 68 BPM',
+    eraVi: 'G Major Ngũ Cung · 4/4 · 82 BPM',
     descriptionVi:
-      'Nhịp 4/4 rải đều thư thái với tiếng Đàn Gỗ trầm đặc trưng phương Đông hòa quyện cùng Rhodes ấm và Cello.',
-    instrumentsVi: 'Đàn Gỗ Kalimba · Velvet Rhodes · Cello Trầm',
+      'Âm hưởng ngũ cung đồng bằng sông Hồng tươi sáng: Piano mộc, Guitar dây nylon, Marimba gỗ gõ nảy nhẹ và tiếng Sáo trúc thoáng rộng.',
+    instrumentsVi: 'Grand Piano · Guitar Nylon · Marimba Gỗ · Sáo Trúc',
     fileUrl: '/audio/bgm_dong_son.mp3',
-    defaultBpm: 68,
+    defaultBpm: 82,
     meter: '4/4',
     chords: [
-      { bassHz: 87.31, stringsHz: [130.81, 174.61, 196.0, 220.0], melodyHz: [261.63, 293.66] }, // Fadd9
-      { bassHz: 116.54, stringsHz: [174.61, 220.0, 261.63, 293.66], melodyHz: [349.23, 293.66] }, // Bbmaj9
-      { bassHz: 73.42, stringsHz: [110.0, 130.81, 164.81, 174.61], melodyHz: [261.63, 220.0] }, // Dm9
-      { bassHz: 65.41, stringsHz: [130.81, 146.83, 164.81, 196.0], melodyHz: [329.63, 261.63] }, // C9
+      { bassHz: 196.0, stringsHz: [293.66, 392.0, 440.0, 493.88], melodyHz: [493.88, 659.25] }, // Gadd9
+      { bassHz: 164.81, stringsHz: [246.94, 329.63, 392.0, 587.33], melodyHz: [493.88, 392.0] }, // Em7
+      { bassHz: 130.81, stringsHz: [196.0, 261.63, 329.63, 392.0], melodyHz: [587.33, 659.25] }, // Cadd9
+      { bassHz: 146.83, stringsHz: [220.0, 293.66, 369.99, 440.0], melodyHz: [587.33, 493.88] }, // D6
     ],
-    scaleHz: [174.61, 196.0, 220.0, 261.63, 293.66, 349.23],
-    rootHz: 87.31,
+    scaleHz: [196.0, 220.0, 246.94, 293.66, 329.63, 392.0],
+    rootHz: 196.0,
     accentColor: '#F59E0B',
   },
   {
     id: 'cham_pa',
-    nameVi: 'Chương 2 · Hoàng Hôn Sa Thạch',
-    eraVi: 'D Minor 9 · 6/8 Êm Dịu · 62 BPM',
+    nameVi: 'Chương 2 · Nắng Chiều Tháp Cổ',
+    eraVi: 'D Major · 6/8 Duyên Hải · 76 BPM',
     descriptionVi:
-      'Hòa âm thứ sâu lắng mềm như nhung (Dm9 → Bbmaj9 → Gm9), giai điệu quãng trầm ấm đầy cuốn hút.',
-    instrumentsVi: 'Velvet Rhodes · Dàn Cello Dày · Gỗ Kalimba',
+      'Gió biển miền Trung ấm nắng trên tháp gạch cổ: Guitar dây nylon rải 6/8 uyển chuyển, Piano, Đàn Hạc và nét gảy Koto nhẹ thanh thoát.',
+    instrumentsVi: 'Guitar Nylon · Grand Piano · Đàn Hạc · Sáo & Koto',
     fileUrl: '/audio/bgm_cham_pa.mp3',
-    defaultBpm: 62,
+    defaultBpm: 76,
     meter: '6/8',
     chords: [
-      { bassHz: 73.42, stringsHz: [110.0, 130.81, 164.81, 174.61], melodyHz: [293.66, 349.23] }, // Dm9
-      { bassHz: 116.54, stringsHz: [174.61, 220.0, 261.63, 293.66], melodyHz: [329.63, 261.63] }, // Bbmaj9
-      { bassHz: 98.0, stringsHz: [146.83, 174.61, 220.0, 233.08], melodyHz: [293.66, 220.0] }, // Gm9
-      { bassHz: 110.0, stringsHz: [164.81, 196.0, 220.0, 261.63], melodyHz: [261.63, 220.0] }, // Am7
+      { bassHz: 146.83, stringsHz: [220.0, 293.66, 369.99, 554.37], melodyHz: [739.99, 587.33] }, // Dmaj7
+      { bassHz: 123.47, stringsHz: [185.0, 246.94, 293.66, 440.0], melodyHz: [440.0, 587.33] }, // Bm7
+      { bassHz: 196.0, stringsHz: [293.66, 392.0, 493.88, 739.99], melodyHz: [493.88, 739.99] }, // Gmaj7
+      { bassHz: 220.0, stringsHz: [329.63, 440.0, 554.37, 659.25], melodyHz: [659.25, 587.33] }, // A6
     ],
-    scaleHz: [146.83, 174.61, 196.0, 220.0, 261.63, 293.66],
-    rootHz: 73.42,
+    scaleHz: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33],
+    rootHz: 146.83,
     accentColor: '#FB923C',
   },
   {
     id: 'imperial_citadel',
-    nameVi: 'Chương 3 · Đêm Hoàng Thành',
-    eraVi: 'Bb Major · 4/4 Giao Hưởng Chậm · 60 BPM',
+    nameVi: 'Chương 3 · Sân Rồng Hoàng Thành',
+    eraVi: 'F Major · 4/4 Nhã Nhặn · 78 BPM',
     descriptionVi:
-      'Vòng hòa âm trang trọng, dịu sâu và cực kỳ dễ chịu (Bbmaj9 → Gm9 → Ebmaj9) ôm trọn không gian cổ đô.',
-    instrumentsVi: 'Dàn Cello Giao Hưởng · Velvet Rhodes · Đàn Gỗ',
+      'Không khí sân điện cổ đô thanh tao, tươi sáng với Grand Piano ngân vang, Đàn Hạc rải nước, Pizzicato tinh tế và Sáo gỗ êm ái.',
+    instrumentsVi: 'Grand Piano · Đàn Hạc · Pizzicato · Sáo & Dây Mỏng',
     fileUrl: '/audio/bgm_imperial.mp3',
-    defaultBpm: 60,
+    defaultBpm: 78,
     meter: '4/4',
     chords: [
-      { bassHz: 116.54, stringsHz: [174.61, 220.0, 261.63, 293.66], melodyHz: [293.66, 349.23] }, // Bbmaj9
-      { bassHz: 98.0, stringsHz: [146.83, 174.61, 220.0, 233.08], melodyHz: [329.63, 261.63] }, // Gm9
-      { bassHz: 77.78, stringsHz: [116.54, 146.83, 174.61, 196.0], melodyHz: [349.23, 392.0] }, // Ebmaj9
-      { bassHz: 87.31, stringsHz: [130.81, 155.56, 196.0, 220.0], melodyHz: [293.66, 261.63] }, // F9
+      { bassHz: 174.61, stringsHz: [261.63, 349.23, 440.0, 659.25], melodyHz: [440.0, 698.46] }, // Fmaj7
+      { bassHz: 146.83, stringsHz: [220.0, 293.66, 349.23, 523.25], melodyHz: [587.33, 440.0] }, // Dm7
+      { bassHz: 116.54, stringsHz: [174.61, 233.08, 293.66, 440.0], melodyHz: [587.33, 698.46] }, // Bbmaj7
+      { bassHz: 130.81, stringsHz: [196.0, 261.63, 329.63, 440.0], melodyHz: [659.25, 523.25] }, // C6
     ],
-    scaleHz: [116.54, 146.83, 174.61, 196.0, 220.0, 261.63],
-    rootHz: 116.54,
+    scaleHz: [174.61, 196.0, 220.0, 261.63, 293.66, 349.23],
+    rootHz: 174.61,
     accentColor: '#2DD4BF',
   },
   {
     id: 'museum_3d',
-    nameVi: 'Đại Bảo Tàng · Đại Sảnh Thời Gian',
-    eraVi: 'F Major · 6/8 Ru Êm · 58 BPM',
+    nameVi: 'Đại Bảo Tàng · Sảnh Ngọc Lưu Ly',
+    eraVi: 'C Major · 4/4 Minecraft Calm · 72 BPM',
     descriptionVi:
-      'Không gian lắng đọng mềm mại nhất: Rhodes tan chậm trong sảnh gỗ trầm 3.8 giây cùng nhịp Kalimba dịu nhẹ.',
-    instrumentsVi: 'Velvet Rhodes Mềm · Cello Formant · Vang Gỗ Ấm',
+      'Không gian lắng đọng trong vắt kiểu Minecraft C418: độc tấu Grand Piano mộc mạc điểm xuyết ánh chuông Celesta và Đàn Hạc nhẹ.',
+    instrumentsVi: 'Grand Piano Solo · Celesta · Đàn Hạc · Dây Thoáng',
     fileUrl: '/audio/bgm_museum.mp3',
-    defaultBpm: 58,
-    meter: '6/8',
+    defaultBpm: 72,
+    meter: '4/4',
     chords: [
-      { bassHz: 87.31, stringsHz: [130.81, 164.81, 196.0, 220.0], melodyHz: [220.0, 261.63] }, // Fmaj9
-      { bassHz: 110.0, stringsHz: [164.81, 196.0, 261.63, 293.66], melodyHz: [329.63, 293.66] }, // Am11
-      { bassHz: 116.54, stringsHz: [174.61, 220.0, 261.63, 293.66], melodyHz: [349.23, 293.66] }, // Bbmaj9
-      { bassHz: 65.41, stringsHz: [130.81, 146.83, 164.81, 196.0], melodyHz: [261.63, 220.0] }, // Cadd9
+      { bassHz: 130.81, stringsHz: [196.0, 261.63, 329.63, 493.88], melodyHz: [783.99, 659.25] }, // Cmaj7
+      { bassHz: 196.0, stringsHz: [293.66, 392.0, 493.88, 739.99], melodyHz: [587.33, 493.88] }, // Gmaj7
+      { bassHz: 110.0, stringsHz: [164.81, 220.0, 261.63, 392.0], melodyHz: [523.25, 659.25] }, // Am7
+      { bassHz: 174.61, stringsHz: [261.63, 349.23, 440.0, 659.25], melodyHz: [440.0, 523.25] }, // Fmaj7
     ],
-    scaleHz: [174.61, 196.0, 220.0, 261.63, 293.66, 349.23],
-    rootHz: 87.31,
+    scaleHz: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
+    rootHz: 130.81,
     accentColor: '#99F6E4',
   },
 ];

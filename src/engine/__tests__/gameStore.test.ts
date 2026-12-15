@@ -217,8 +217,7 @@ describe('T2.4 — WorldRuntime & Zustand Game Store (worldRuntime.ts, useGameSt
     const rightAns = useGameStore.getState().claimLoreQuizReward(quiz.id, quiz.correctIndex);
     expect(rightAns.correct).toBe(true);
     expect(rightAns.kpGained).toBe(quiz.kpReward);
-    expect(rightAns.hintedChestId).not.toBeNull();
-    expect(worldRuntime.buriedChests.some((c) => c.id === rightAns.hintedChestId)).toBe(true);
+    expect(rightAns.hintedChestId).toBeNull();
 
     const repeatAns = useGameStore.getState().claimLoreQuizReward(quiz.id, quiz.correctIndex);
     expect(repeatAns.kpGained).toBe(0);

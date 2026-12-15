@@ -39,6 +39,8 @@ function DongSonBronzeDrum() {
   // -> bulbous curved shoulder (tang) -> gently overhanging tympanum rim (mặt trống).
   const lathePts = useMemo(
     () => [
+      new THREE.Vector2(0.0, 0.06),
+      new THREE.Vector2(0.185, 0.06),
       new THREE.Vector2(0.195, 0.0),
       new THREE.Vector2(0.214, 0.0),
       new THREE.Vector2(0.205, 0.032),
@@ -62,7 +64,7 @@ function DongSonBronzeDrum() {
 
   return (
     <group>
-      {/* Main Heger I cast-bronze drum body */}
+      {/* Main Heger I cast-bronze drum body (solid recessed underside + DoubleSide for full 360°/bottom inspection) */}
       <mesh>
         <latheGeometry args={[lathePts, 48]} />
         <meshStandardMaterial
@@ -72,6 +74,7 @@ function DongSonBronzeDrum() {
           color="#C89B4B"
           metalness={0.86}
           roughness={0.34}
+          side={THREE.DoubleSide}
         />
       </mesh>
 
@@ -403,6 +406,8 @@ function ChampaApsara() {
 function ChampaGoldenCrown() {
   const pts = useMemo(
     () => [
+      new THREE.Vector2(0.0, 0.02),
+      new THREE.Vector2(0.165, 0.02),
       new THREE.Vector2(0.18, 0.0),
       new THREE.Vector2(0.19, 0.07),
       new THREE.Vector2(0.15, 0.16),
@@ -418,7 +423,7 @@ function ChampaGoldenCrown() {
     <group>
       <mesh>
         <latheGeometry args={[pts, 20]} />
-        <meshStandardMaterial color="#FACC15" metalness={0.94} roughness={0.2} />
+        <meshStandardMaterial color="#FACC15" metalness={0.94} roughness={0.2} side={THREE.DoubleSide} />
       </mesh>
       {/* 8 gold leaf petals around base */}
       {Array.from({ length: 8 }).map((_, i) => {
@@ -588,7 +593,7 @@ function ChampaGoSanhVase() {
     <group>
       <mesh>
         <latheGeometry args={[pts, 20]} />
-        <meshStandardMaterial map={tex} roughness={0.34} metalness={0.1} />
+        <meshStandardMaterial map={tex} roughness={0.34} metalness={0.1} side={THREE.DoubleSide} />
       </mesh>
       {[-0.14, 0.14].map((x, i) => (
         <mesh key={i} position={[x, 0.36, 0]} rotation={[0, 0, i === 0 ? 0.5 : -0.5]}>
@@ -724,7 +729,7 @@ function ImperialChuDauVase() {
     <group>
       <mesh>
         <latheGeometry args={[pts, 24]} />
-        <meshStandardMaterial map={tex} roughness={0.16} metalness={0.05} />
+        <meshStandardMaterial map={tex} roughness={0.16} metalness={0.05} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );

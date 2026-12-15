@@ -12,14 +12,14 @@ export interface RadarPing {
   normalizedProximity: number; // 0 (edge of radius) .. 1 (0m away)
   beepFreqHz: number;          // 520 Hz (far) .. 1320 Hz (near)
   beepIntervalSec: number;     // 0.85s (far) .. 0.14s (near)
-  /** Present when radar.showsDirection (Lv.2+) OR isHinted. */
+  /** Always null in M13 pure Hot-Cold exploration mode (no directional spoilers). */
   relativeAngleRad: number | null;
   verticalHint: 'above' | 'level' | 'below' | null;
   /** Present when radar.showsDistance (Lv.3+). */
   distanceM: number | null;
   /** Present when radar.showsTierColor (Lv.4+). */
   tier: ChestTier | null;
-  /** Present when radar.showsXrayOutline (Lv.5). */
+  /** Always null in M13 pure Hot-Cold exploration mode (no 3D X-ray wallhack). */
   worldPosition: Vec3Tuple | null;
 }
 
@@ -34,27 +34,23 @@ const BEEP_FREQ_MIN_HZ = 520;
 const BEEP_FREQ_MAX_HZ = 1320;
 const BEEP_INTERVAL_MAX_SEC = 0.85;
 const BEEP_INTERVAL_MIN_SEC = 0.14;
-const VERTICAL_LEVEL_THRESHOLD_M = 1.2;
 
+/**
+ * Pure Hot-Cold GPR Radar Scanner (M13):
+ * - Detects only unextracted chests strictly within `scanRadiusM` (no Lore hint bypass).
+ * - Exposes ONLY signal proximity, pip pitch/tempo, approximate distance (Lv.3+), and
+ *   nearest chest tier color (Lv.4+). Never leaks direction arrows or 3D X-ray coordinates.
+ */
 export function scanRadar(params: {
   playerPos: readonly [number, number, number];
   playerYaw: number;
   chests: readonly BuriedChest[];
   radarLevel: EquipmentLevel;
-  hintedChestId: string | null;
+  hintedChestId?: string | null;
 }): RadarScanResult {
-  const { playerPos, playerYaw, chests, radarLevel, hintedChestId } = params;
+  const { playerPos, chests, radarLevel } = params;
   const tierDef = getRadarTier(radarLevel);
   const scanRadiusM = tierDef.scanRadiusM;
-
-  // Player basis matching fpsPhysics.ts yaw convention:
-  // forward = (-sin(yaw), -cos(yaw)), right = (cos(yaw), -sin(yaw))
-  const sinYaw = Math.sin(playerYaw);
-  const cosYaw = Math.cos(playerYaw);
-  const fwdX = -sinYaw;
-  const fwdZ = -cosYaw;
-  const rightX = cosYaw;
-  const rightZ = -sinYaw;
 
   const entries: Array<{ dist: number; ping: RadarPing }> = [];
 
@@ -67,8 +63,7 @@ export function scanRadar(params: {
     const dz = chest.position[2] - playerPos[2];
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-    const isHinted = hintedChestId !== null && chest.id === hintedChestId;
-    if (dist > scanRadiusM && !isHinted) continue;
+    if (dist > scanRadiusM) continue;
 
     const normalizedProximity = Math.max(0, Math.min(1, 1 - dist / scanRadiusM));
     const beepFreqHz =
@@ -77,36 +72,17 @@ export function scanRadar(params: {
       BEEP_INTERVAL_MAX_SEC -
       (BEEP_INTERVAL_MAX_SEC - BEEP_INTERVAL_MIN_SEC) * normalizedProximity;
 
-    let relativeAngleRad: number | null = null;
-    let verticalHint: 'above' | 'level' | 'below' | null = null;
-
-    if (tierDef.showsDirection || isHinted) {
-      const fwdDot = dx * fwdX + dz * fwdZ;
-      const rightDot = dx * rightX + dz * rightZ;
-      relativeAngleRad = Math.atan2(rightDot, fwdDot);
-
-      if (dy > VERTICAL_LEVEL_THRESHOLD_M) {
-        verticalHint = 'above';
-      } else if (dy < -VERTICAL_LEVEL_THRESHOLD_M) {
-        verticalHint = 'below';
-      } else {
-        verticalHint = 'level';
-      }
-    }
-
     const ping: RadarPing = {
       chestId: chest.id,
-      isHinted,
+      isHinted: false,
       normalizedProximity,
       beepFreqHz,
       beepIntervalSec,
-      relativeAngleRad,
-      verticalHint,
+      relativeAngleRad: null,
+      verticalHint: null,
       distanceM: tierDef.showsDistance ? dist : null,
       tier: tierDef.showsTierColor ? chest.tier : null,
-      worldPosition: tierDef.showsXrayOutline
-        ? [chest.position[0], chest.position[1], chest.position[2]]
-        : null,
+      worldPosition: null,
     };
 
     entries.push({ dist, ping });

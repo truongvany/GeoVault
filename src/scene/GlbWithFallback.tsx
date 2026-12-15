@@ -29,7 +29,27 @@ export const MODEL_MANIFEST: ModelManifest = {
 };
 
 let manifestVersion = 0;
+let manifestLoadPromise: Promise<void> | null = null;
 const manifestListeners = new Set<() => void>();
+
+/**
+ * Idempotently loads `/models/manifest.json` once in browser environments so
+ * HubShowcase3D, Warehouse previews, Museum Gallery, and Island all immediately
+ * render exported Blender `.glb` hero assets without waiting for Island mount.
+ */
+export function ensureModelManifestLoaded(): void {
+  if (manifestLoadPromise || typeof window === 'undefined' || typeof fetch !== 'function') {
+    return;
+  }
+  manifestLoadPromise = fetch('/models/manifest.json')
+    .then((res) => (res.ok ? (res.json() as Promise<Partial<ModelManifest>>) : null))
+    .then((data) => {
+      if (data) registerModelManifest(data);
+    })
+    .catch(() => {
+      // Allow graceful procedural fallback if offline or manifest missing
+    });
+}
 
 function subscribeManifest(listener: () => void): () => void {
   manifestListeners.add(listener);
@@ -117,9 +137,15 @@ function GlbModelInstance({ url }: GlbModelInstanceProps): React.JSX.Element {
         node.castShadow = false;
         node.receiveShadow = false;
         if (Array.isArray(node.material)) {
-          node.material = node.material.map((m) => m.clone());
+          node.material = node.material.map((m) => {
+            const mat = m.clone();
+            mat.side = THREE.DoubleSide;
+            return mat;
+          });
         } else if (node.material) {
-          node.material = node.material.clone();
+          const mat = node.material.clone();
+          mat.side = THREE.DoubleSide;
+          node.material = mat;
         }
       }
     });
@@ -166,6 +192,10 @@ export function GlbWithFallback({
   // Subscribe reactively so components upgrade to GLB as soon as manifest.json resolves
   useSyncExternalStore(subscribeManifest, getManifestSnapshot, getManifestSnapshot);
 
+  useEffect(() => {
+    ensureModelManifestLoaded();
+  }, []);
+
   const resolvedUrl =
     url ?? (category && assetKey ? MODEL_MANIFEST[category][assetKey] : undefined);
 
@@ -179,9 +209,9 @@ export function GlbWithFallback({
 
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      <GlbErrorBoundary fallback={fallback}>
+      <GlbErrorBoundary key={resolvedUrl} fallback={fallback}>
         <Suspense fallback={fallback}>
-          <GlbModelInstance url={resolvedUrl} />
+          <GlbModelInstance key={resolvedUrl} url={resolvedUrl} />
         </Suspense>
       </GlbErrorBoundary>
     </group>

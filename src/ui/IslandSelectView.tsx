@@ -18,7 +18,6 @@ import {
   Hammer,
   Lock,
   Pickaxe,
-  Radar,
   RefreshCw,
   Sparkles,
   Unlock,
@@ -64,7 +63,6 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
   const unlockedChapters = useGameStore((s) => s.unlockedChapters);
   const currentChapter = useGameStore((s) => s.currentChapter);
   const currentSiteSeed = useGameStore((s) => s.currentSiteSeed);
-  const hintedChestId = useGameStore((s) => s.hintedChestId);
   const museum = useGameStore((s) => s.museum);
   const equipment = useGameStore((s) => s.equipment);
   const consumables = useGameStore((s) => s.consumables);
@@ -75,7 +73,6 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
   const setAppScreen = useGameStore((s) => s.setAppScreen);
   const setHubSection = useGameStore((s) => s.setHubSection);
   const enterTestIsland = useGameStore((s) => s.enterTestIsland);
-  const openModal = useGameStore((s) => s.openModal);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -107,11 +104,11 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3.5 px-5 py-4 sm:px-8">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 sm:px-8">
       {/* Editorial Header (Zero duplicate primary CTA) */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heritage text-3xl leading-tight font-bold tracking-tight text-[#FEF6E4] sm:text-4xl">
+          <h1 className="font-heritage text-2xl leading-[1.18] font-semibold tracking-[-0.015em] text-[#FEF6E4] sm:text-3xl">
             Chọn Đảo Khai Quật
           </h1>
           <p className="mt-0.5 text-sm text-[#A89A89]">
@@ -126,25 +123,6 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => openModal('lore_desk')}
-            className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#2DD4BF] sm:text-sm ${
-              hintedChestId
-                ? 'border-[#2DD4BF]/50 bg-[#112421] text-[#99F6E4] hover:border-[#2DD4BF]/80'
-                : 'border-[#2DD4BF]/35 bg-[#0C1917]/90 text-[#5EEAD4] hover:border-[#2DD4BF]/70 hover:text-[#99F6E4]'
-            }`}
-          >
-            <Radar className="h-4 w-4 shrink-0" />
-            <span>Lấy gợi ý Radar Rương Hiếm</span>
-            {hintedChestId && (
-              <span
-                className="h-2 w-2 rounded-full bg-[#2DD4BF]"
-                title="Đã kích hoạt gợi ý Radar cho địa đạo hiện tại"
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
             onClick={handleNewSeed}
             className="inline-flex items-center gap-2 rounded-lg border border-[#D4A359]/25 bg-[#120E0A]/90 px-3.5 py-2 text-xs font-medium text-[#DFD3C3] transition-colors duration-200 hover:border-[#D4A359]/55 hover:text-[#FDE68A] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#D4A359] sm:text-sm"
           >
@@ -154,8 +132,8 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
         </div>
       </div>
 
-      {/* Quiet Hairline Readiness Strip (Zero nested box cage) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#D4A359]/16 py-2.5 text-sm">
+      {/* Quiet Hairline Readiness Strip (Frosted Obsidian Bar) */}
+      <div className="bento-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#C8B9A6] tabular-nums">
           <span className="inline-flex items-center gap-1.5">
             <Pickaxe className="h-3.5 w-3.5 text-[#D4A359]" />
@@ -358,10 +336,10 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
                   <button
                     type="button"
                     onClick={() => handleEnterIsland(chapter.id)}
-                    className={`bronze-sheen inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE68A] active:scale-[0.98] ${
+                    className={`bronze-sheen btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDE68A] ${
                       isActive
-                        ? 'border border-[#FDE68A]/65 bg-gradient-to-r from-[#C28E36] via-[#E8AD3E] to-[#C98720] text-[#0A0806] shadow-[0_8px_24px_rgba(212,163,89,0.28)] transition-[transform,filter] hover:brightness-110'
-                        : 'border border-[#D4A359]/35 bg-[#19130D] text-[#FDE68A] transition-[transform,color,background-color,border-color] hover:border-[#D4A359]/65 hover:bg-[#231A12]'
+                        ? 'border border-[#FDE68A]/65 bg-gradient-to-r from-[#C28E36] via-[#E8AD3E] to-[#C98720] text-[#0A0806] shadow-[0_8px_24px_rgba(212,163,89,0.28)] hover:brightness-110'
+                        : 'border border-[#D4A359]/35 bg-[#19130D]/90 text-[#FDE68A] hover:border-[#D4A359]/65 hover:bg-[#231A12]'
                     }`}
                   >
                     <Pickaxe className="h-4 w-4" />
@@ -372,10 +350,10 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
                     type="button"
                     disabled={!canUnlock}
                     onClick={() => handleUnlock(chapter.id, chapter.nameVi)}
-                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold tabular-nums transition-colors duration-200 ${
+                    className={`btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold tabular-nums ${
                       canUnlock
                         ? 'border border-[#5EEAD4]/60 bg-[#2DD4BF] text-[#0A0806] hover:bg-[#5EEAD4]'
-                        : 'cursor-not-allowed border border-stone-800 bg-[#120E0B] text-[#7D7164]'
+                        : 'cursor-not-allowed border border-stone-800 bg-[#120E0B]/85 text-[#7D7164]'
                     }`}
                   >
                     {canUnlock ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
@@ -388,18 +366,18 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
         })}
       </div>
 
-      {/* Compact Editorial Sandbox Test Island Banner */}
-      <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-[#2DD4BF]/25 bg-gradient-to-r from-[#0B1917]/92 via-[#0E1412]/90 to-[#0F0C09]/92 px-5 py-3 sm:flex-row sm:items-center">
+      {/* Compact Editorial Sandbox Test Island Banner (Frosted Jade Obsidian) */}
+      <div className="bento-panel bento-panel-jade flex flex-col items-start justify-between gap-3 rounded-2xl px-5 py-3.5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#112623] text-[#2DD4BF]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2DD4BF]/35 bg-[#112623]/90 text-[#2DD4BF]">
             <FlaskConical className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="font-heritage text-xl leading-tight font-bold text-[#ECFDF5]">
-              Đảo Test — 4 hang địa chất, Radar 360° &amp; thử Bom
+            <h3 className="font-heritage text-lg leading-tight font-semibold text-[#ECFDF5] sm:text-xl">
+              Đảo Test — 4 hang địa chất, Radar Nóng–Lạnh &amp; thử Bom
             </h3>
-            <p className="text-xs text-[#8BB3AC]">
-              Phòng thử nghiệm Sandbox tách biệt · Thử mọi cấp Cuốc và thuốc nổ, không ảnh hưởng dữ liệu thật.
+            <p className="text-xs text-[#9CC2BB]">
+              Phòng thử nghiệm Sandbox tách biệt · Thử mọi cấp Cuốc, Radar và thuốc nổ, không ảnh hưởng dữ liệu thật.
             </p>
           </div>
         </div>
@@ -407,7 +385,7 @@ export function IslandSelectView({ onBack: _onBack }: IslandSelectViewProps) {
         <button
           type="button"
           onClick={() => enterTestIsland()}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#99F6E4]/50 bg-[#2DD4BF] px-5 py-2 text-sm font-bold text-[#0A0806] transition-colors duration-200 hover:bg-[#5EEAD4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#99F6E4] active:scale-[0.98]"
+          className="btn-press inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#99F6E4]/50 bg-[#2DD4BF] px-5 py-2 text-sm font-bold text-[#0A0806] hover:bg-[#5EEAD4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#99F6E4]"
         >
           <FlaskConical className="h-4 w-4" />
           Vào Đảo Test

@@ -10,6 +10,7 @@ export { ExcavationRoomDO };
 export interface Env {
   DB: D1Database;
   EXCAVATION_ROOM: DurableObjectNamespace<ExcavationRoomDO>;
+  ASSETS?: Fetcher;
   ALLOWED_ORIGIN?: string;
 }
 
@@ -513,6 +514,10 @@ export default {
       const infoRes = await stub.fetch('https://room.internal/info');
       const data = await infoRes.json();
       return jsonResponse(env, request, data, infoRes.status);
+    }
+
+    if (!pathname.startsWith('/api/') && env.ASSETS) {
+      return env.ASSETS.fetch(request);
     }
 
     return jsonResponse(env, request, { error: 'Not Found' }, 404);

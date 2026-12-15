@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cf:dev": "npm run build && npm --prefix worker run dev",
+    "cf:dry-run": "npm run build && npm --prefix worker run deploy -- --dry-run",
+    "cf:deploy": "npm run build && npm --prefix worker run deploy"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

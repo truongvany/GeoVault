@@ -17,16 +17,19 @@ import {
   Check,
   Flame,
   Hammer,
+  MapPin,
   Package,
   PackageOpen,
   ShieldCheck,
   Sparkles,
   SprayCan,
+  Volume2,
   Wrench,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { soundSynth } from '../audio/soundSynth';
 import { getChapter } from '../data/chapters';
+import { getArtifactStory } from '../data/historicalStories';
 import {
   CHEST_TIER_DROP_TABLES,
   QUALITY_GRADE_RULES,
@@ -50,6 +53,8 @@ import {
   EquipmentBlueprint,
   TIER_METAL_PALETTES,
 } from './components/EquipmentBlueprints';
+import { TAB_SPRING } from './components/HubMotionGraphics';
+import { StoryReaderModal } from './components/ArtifactStoryReader';
 
 type WarehouseTab = 'chests' | 'equipment' | 'consumables';
 
@@ -139,6 +144,10 @@ export function WarehouseView(_props: WarehouseViewProps) {
   );
   const [selectedSlot, setSelectedSlot] = useState<UpgradeSlot>('pickaxe');
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
+
+  const readStoryIds = useGameStore((s) => s.readStoryIds);
+  const openModal = useGameStore((s) => s.openModal);
+  const [storyArtifactId, setStoryArtifactId] = useState<string | null>(null);
 
   // Chest unboxing state
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -382,7 +391,7 @@ export function WarehouseView(_props: WarehouseViewProps) {
         nextName: next?.nameVi ?? null,
         upgradeCostRf: next?.upgradeCostRf ?? 0,
         roleSummary:
-          'Phát xung sóng xuyên lòng núi để định vị hướng, khoảng cách, bậc Rương và hiện bóng X-Ray.',
+          'Phát xung sóng địa tầng cảm biến Nóng – Lạnh bằng âm thanh và biên độ xung để tự dò kho báu theo mạch đất.',
         nextFeatureNote: next
           ? `Mở khóa tính năng: ${next.featureVi}`
           : `Đã mở tối đa: ${cur.featureVi}`,
@@ -553,11 +562,11 @@ export function WarehouseView(_props: WarehouseViewProps) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-5 py-4 sm:px-8">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 sm:px-8">
       {/* MASTHEAD: CLEAN EDITORIAL HEADER (Zero redundant RF pill, zero decorative eyebrow) */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heritage text-3xl leading-tight font-bold tracking-tight text-[#FEF6E4] sm:text-4xl">
+          <h1 className="font-heritage text-2xl leading-[1.18] font-semibold tracking-[-0.015em] text-[#FEF6E4] sm:text-3xl">
             Kho Vật Phẩm &amp; Xưởng Rèn
           </h1>
           <p className="mt-0.5 text-sm text-[#A89A89]">
@@ -606,7 +615,12 @@ export function WarehouseView(_props: WarehouseViewProps) {
             </span>
           )}
           {activeTab === 'chests' && (
-            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]" />
+            <motion.span
+              layoutId="warehouseTabIndicator"
+              transition={TAB_SPRING}
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]"
+            />
           )}
         </button>
 
@@ -631,7 +645,12 @@ export function WarehouseView(_props: WarehouseViewProps) {
             </span>
           )}
           {activeTab === 'equipment' && (
-            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]" />
+            <motion.span
+              layoutId="warehouseTabIndicator"
+              transition={TAB_SPRING}
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]"
+            />
           )}
         </button>
 
@@ -651,7 +670,12 @@ export function WarehouseView(_props: WarehouseViewProps) {
           />
           <span>Tiếp Tế Thực Địa ({CONSUMABLES.length})</span>
           {activeTab === 'consumables' && (
-            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]" />
+            <motion.span
+              layoutId="warehouseTabIndicator"
+              transition={TAB_SPRING}
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]"
+            />
           )}
         </button>
       </div>
@@ -660,12 +684,12 @@ export function WarehouseView(_props: WarehouseViewProps) {
       {/* TAB 1: PHÒNG GIÁM ĐỊNH & MỞ RƯƠNG CỔ VẬT (Unified Hairline Panel)    */}
       {/* ==================================================================== */}
       {activeTab === 'chests' && (
-        <div className="grid grid-cols-1 divide-y divide-[#D4A359]/16 overflow-hidden rounded-2xl border border-[#D4A359]/20 bg-[#0F0C09]/90 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        <div className="bento-panel grid grid-cols-1 divide-y divide-[#D4A359]/16 overflow-hidden rounded-2xl lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           {/* Left Chest Queue — Zero nested box-in-box cage */}
           <div className="flex flex-col p-5 lg:col-span-4">
             <div className="flex items-center justify-between gap-2 border-b border-[#D4A359]/16 pb-3">
               <div>
-                <h2 className="font-heritage text-2xl leading-tight font-bold text-[#FEF6E4]">
+                <h2 className="font-heritage text-xl leading-[1.25] font-semibold text-[#FEF6E4]">
                   Ba Lô Rương ({chestBag.length})
                 </h2>
                 <p className="text-xs text-[#9C8E7D]">Chọn rương để giám định niên đại</p>
@@ -828,30 +852,76 @@ export function WarehouseView(_props: WarehouseViewProps) {
                         className="h-52 w-full overflow-hidden rounded-xl border border-[#D4A359]/25 bg-[#080605]"
                       />
                     </div>
-                    <div className="flex flex-col justify-between sm:col-span-7">
-                      <div>
-                        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#E5B567]">
-                          <BookOpen className="h-3.5 w-3.5" />
-                          <span>Hồ sơ giám định bảo tàng</span>
-                        </div>
-                        <dl className="grid grid-cols-2 gap-3 border-b border-[#D4A359]/14 pb-3 text-xs">
-                          <div>
-                            <dt className="text-[#8E8070]">Niên đại</dt>
-                            <dd className="mt-0.5 font-semibold text-[#FEF6E4]">
-                              {lastResult.artifact.eraVi}
-                            </dd>
+                    <div className="flex flex-col justify-between gap-3 sm:col-span-7">
+                      {(() => {
+                        const story = getArtifactStory(lastResult.artifact.id);
+                        const storyAlreadyRead = readStoryIds.includes(lastResult.artifact.id);
+                        return (
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#E5B567]">
+                                <BookOpen className="h-3.5 w-3.5" />
+                                <span>Mảnh ký ức vừa thức giấc</span>
+                              </span>
+                              {story && (
+                                <span className="inline-flex items-center gap-1 text-[11px] text-[#9C8E7D]">
+                                  <MapPin className="h-3 w-3 text-[#D4A359]" />
+                                  {story.locationVi}
+                                </span>
+                              )}
+                            </div>
+
+                            <dl className="grid grid-cols-2 gap-3 border-b border-[#D4A359]/14 pb-2.5 text-xs">
+                              <div>
+                                <dt className="text-[#8E8070]">Niên đại</dt>
+                                <dd className="mt-0.5 font-semibold text-[#FEF6E4]">
+                                  {lastResult.artifact.eraVi}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[#8E8070]">Chất liệu</dt>
+                                <dd className="mt-0.5 font-semibold text-[#FEF6E4]">
+                                  {lastResult.artifact.materialVi}
+                                </dd>
+                              </div>
+                            </dl>
+
+                            {story ? (
+                              <div className="space-y-2.5">
+                                <h4 className="font-heritage text-lg font-semibold leading-[1.3] text-[#F7E7CE]">
+                                  {story.chronicleTitleVi}
+                                </h4>
+                                <p className="text-sm leading-relaxed text-[#DFD4C6]">
+                                  {story.teaserVi}
+                                </p>
+                                <blockquote className="border-l-2 border-[#D4A359]/50 pl-3 text-xs italic text-[#CBB89E]">
+                                  {story.epigraphVi}
+                                </blockquote>
+
+                                <div className="pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setStoryArtifactId(lastResult.artifact.id)}
+                                    className="inline-flex items-center gap-2 rounded-lg border border-[#D4A359]/50 bg-[#1B150E] px-3.5 py-2 text-xs font-semibold text-[#FDE68A] transition hover:border-[#FDE68A]/70 hover:bg-[#251C12]"
+                                  >
+                                    <Volume2 className="h-3.5 w-3.5 text-[#D4A359]" />
+                                    <span>
+                                      {storyAlreadyRead
+                                        ? 'Đọc & Nghe Lại Câu Chuyện 3 Hồi'
+                                        : `Đọc & Nghe Câu Chuyện 3 Hồi (+${story.storyKpReward} KP)`}
+                                    </span>
+                                    <ArrowRight className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-sm leading-relaxed text-[#CFC3B4]">
+                                {lastResult.artifact.summaryVi}
+                              </p>
+                            )}
                           </div>
-                          <div>
-                            <dt className="text-[#8E8070]">Chất liệu</dt>
-                            <dd className="mt-0.5 font-semibold text-[#FEF6E4]">
-                              {lastResult.artifact.materialVi}
-                            </dd>
-                          </div>
-                        </dl>
-                        <p className="mt-3 text-sm leading-relaxed text-[#CFC3B4]">
-                          {lastResult.artifact.summaryVi}
-                        </p>
-                      </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -1237,7 +1307,7 @@ export function WarehouseView(_props: WarehouseViewProps) {
               <BatteryCharging className="h-4 w-4" />
               <span>Nhóm I · Sinh tồn &amp; Chiếu sáng hang tối</span>
             </div>
-            <div className="grid grid-cols-1 divide-y divide-[#D4A359]/16 overflow-hidden rounded-2xl border border-[#D4A359]/20 bg-[#0F0C09]/88 md:grid-cols-3 md:divide-x md:divide-y-0">
+            <div className="bento-panel grid grid-cols-1 divide-y divide-[#D4A359]/16 overflow-hidden rounded-2xl md:grid-cols-3 md:divide-x md:divide-y-0">
               {SURVIVAL_CONSUMABLE_IDS.map((id) => renderSupplyCell(id, 'jade'))}
             </div>
           </section>
@@ -1254,12 +1324,22 @@ export function WarehouseView(_props: WarehouseViewProps) {
                 Trong hầm bấm <strong className="text-[#DFD3C3]">[Tab]</strong> khi cầm thuốc nổ để đổi giữa Thường &amp; Địa Chấn.
               </span>
             </div>
-            <div className="grid grid-cols-1 divide-y divide-[#D4A359]/16 overflow-hidden rounded-2xl border border-[#D4A359]/20 bg-[#0F0C09]/88 md:grid-cols-3 md:divide-x md:divide-y-0">
+            <div className="bento-panel grid grid-cols-1 divide-y divide-[#D4A359]/16 overflow-hidden rounded-2xl md:grid-cols-3 md:divide-x md:divide-y-0">
               {TACTICAL_CONSUMABLE_IDS.map((id) => renderSupplyCell(id, 'amber'))}
             </div>
           </section>
         </div>
       )}
+
+      {/* Full-Focus 3-Act Historical Story Modal launched right from Chest Unboxing */}
+      <StoryReaderModal
+        artifactId={storyArtifactId}
+        onClose={() => setStoryArtifactId(null)}
+        onSelectArtifact={(nextId) => {
+          setStoryArtifactId(null);
+          openModal('artifact_inspect', nextId);
+        }}
+      />
     </div>
   );
 }

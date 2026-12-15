@@ -1,12 +1,15 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { ArrowLeft, Landmark, Settings } from 'lucide-react';
+import { MotionConfig } from 'motion/react';
 import { musicEngine } from './audio/musicEngine';
 import { soundSynth } from './audio/soundSynth';
-import { useAuthStore } from './store/authStore';
+import { setAuthApiBaseUrl, useAuthStore } from './store/authStore';
 import { useSettingsStore } from './store/settingsStore';
 import { useGameStore } from './store/useGameStore';
 import { HubEntranceIntro } from './ui/HubEntranceIntro';
 import { LandingPage } from './ui/LandingPage';
+import { MobileLandscapeGuard } from './ui/components/MobileLandscapeGuard';
+import { MobileTouchControls } from './ui/components/MobileTouchControls';
 
 // Code-split heavy non-landing views & 3D WebGL pipelines so Landing Page loads zero Three.js/R3F
 const loadGeoVaultCanvas = () =>
@@ -85,6 +88,15 @@ export default function App() {
       musicEngine.syncResumePending();
     });
 
+    // When built for unified Cloudflare Workers Static Assets + API, automatically point Auth API to same origin
+    if (
+      import.meta.env.VITE_SAME_ORIGIN_API === 'true' &&
+      !(import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() &&
+      typeof window !== 'undefined'
+    ) {
+      setAuthApiBaseUrl(window.location.origin);
+    }
+
     const restored = useAuthStore.getState().restoreSession();
     if (!restored) {
       useGameStore.getState().setAppScreen('landing');
@@ -157,6 +169,7 @@ export default function App() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <main className="relative h-dvh w-screen overflow-hidden bg-[#0B0907] text-stone-100">
       {appScreen === 'landing' && <LandingPage />}
 
@@ -224,6 +237,9 @@ export default function App() {
             <GeoVaultCanvas mode="museum_3d" />
           </Suspense>
 
+          {/* Dual-Thumb Mobile Touch Controls for 3D Museum */}
+          <MobileTouchControls mode="museum_3d" />
+
           {/* Minimal 3D Museum Navigation Overlay */}
           <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 p-4">
             <div className="pointer-events-auto flex items-center gap-2">
@@ -272,6 +288,12 @@ export default function App() {
           )}
         </div>
       )}
+
+      {/* Auto-Landscape Prompt & Fullscreen Lock for Mobile Players Once Inside Game */}
+      <MobileLandscapeGuard
+        active={appScreen === 'hub' || appScreen === 'island' || appScreen === 'museum_3d'}
+      />
     </main>
+    </MotionConfig>
   );
 }

@@ -6,11 +6,18 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useSettingsStore, type ParticleDensity } from '../store/settingsStore';
 import { worldRuntime, type DigFxEvent } from '../store/worldRuntime';
 
 const MAX_DEBRIS = 240;
 const MAX_SPARKS = 120;
 const MAX_COINS = 40;
+
+const PARTICLE_DENSITY_SCALE: Readonly<Record<ParticleDensity, number>> = {
+  low: 0.4,
+  medium: 0.72,
+  high: 1.0,
+};
 
 interface DebrisSlot {
   active: boolean;
@@ -145,6 +152,10 @@ function createCoinPool(): CoinSlot[] {
 }
 
 export function DigParticles() {
+  const particleDensity = useSettingsStore((s) => s.particleDensity);
+  const densityScaleRef = useRef<number>(PARTICLE_DENSITY_SCALE[particleDensity]);
+  densityScaleRef.current = PARTICLE_DENSITY_SCALE[particleDensity] ?? 1.0;
+
   const debrisMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const sparkMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const coinMeshRef = useRef<THREE.InstancedMesh | null>(null);
@@ -352,7 +363,11 @@ export function DigParticles() {
       }
     };
 
-    // 1. Drain queued FX events
+    // 1. Drain queued FX events (rock/dust/spark counts scaled live by particleDensity)
+    const densityScale = densityScaleRef.current;
+    const scaleParticleCount = (rawCount: number, minCount = 1): number =>
+      Math.max(minCount, Math.round(rawCount * densityScale));
+
     const events = worldRuntime.drainFxQueue();
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
@@ -360,21 +375,33 @@ export function DigParticles() {
 
       switch (ev.kind) {
         case 'debris':
-          spawnDebris(ev, count, 1.5, 4.2, -9.8, 1.0);
+          spawnDebris(ev, scaleParticleCount(count), 1.5, 4.2, -9.8, 1.0);
           break;
         case 'clay_dust':
-          spawnDebris(ev, count, 0.4, 1.4, -1.8, 0.65);
+          spawnDebris(ev, scaleParticleCount(count), 0.4, 1.4, -1.8, 0.65);
           break;
         case 'spark':
-          spawnSparks(ev, count, 4.0, 9.0);
+          spawnSparks(ev, scaleParticleCount(count), 4.0, 9.0);
           break;
         case 'coin':
         case 'shard':
           spawnCoins(ev, Math.min(6, count));
           break;
         case 'explosion':
-          spawnDebris(ev, Math.min(36, Math.max(18, count)), 3.2, 8.5, -11.5, 1.45);
-          spawnSparks(ev, Math.min(32, Math.max(16, count)), 5.0, 11.0);
+          spawnDebris(
+            ev,
+            scaleParticleCount(Math.min(36, Math.max(18, count)), 6),
+            3.2,
+            8.5,
+            -11.5,
+            1.45,
+          );
+          spawnSparks(
+            ev,
+            scaleParticleCount(Math.min(32, Math.max(16, count)), 6),
+            5.0,
+            11.0,
+          );
           shockRef.current.active = true;
           shockRef.current.age = 0;
           shockRef.current.maxAge = 0.34;

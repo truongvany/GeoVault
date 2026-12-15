@@ -19,6 +19,7 @@ import {
   SPRAY_SYMBOLS,
 } from '../data/equipment';
 import { LORE_QUIZZES_BY_ID } from '../data/loreQuizzes';
+import { ARTIFACT_STORIES_BY_ID } from '../data/historicalStories';
 import { openChest, type UnboxResult } from '../engine/chestEngine';
 import { applyBatteryPack } from '../engine/fieldToolsEngine';
 import { mulberry32, type Rng } from '../engine/prng';
@@ -64,6 +65,7 @@ export interface PersistedSaveEnvelope {
   savedAt: number;
   progress: PlayerProgress;
   answeredQuizIds: string[];
+  readStoryIds?: string[];
 }
 
 export type UpgradeSlot = 'pickaxe' | 'trowel' | 'radar' | 'flashlight' | 'backpack';
@@ -126,6 +128,7 @@ export interface ActiveExpeditionStats {
 
 export interface GameStoreState extends PlayerProgress {
   answeredQuizIds: string[];
+  readStoryIds: string[];
   displayName: string;
   pendingCampChests: UnopenedChestItem[];
   coop: CoopSliceState;
@@ -213,6 +216,10 @@ export interface GameStoreState extends PlayerProgress {
     correct: boolean;
     kpGained: number;
     hintedChestId: string | null;
+  };
+  claimStoryReadReward(artifactId: string): {
+    awarded: boolean;
+    kpGained: number;
   };
 
   // Co-op & Cloud Save Actions
@@ -353,19 +360,21 @@ export function serializeSave(
   progress: PlayerProgress,
   answeredQuizIds: string[],
   nowMs = Date.now(),
+  readStoryIds: string[] = [],
 ): string {
   const envelope: PersistedSaveEnvelope = {
     schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
     savedAt: nowMs,
     progress,
     answeredQuizIds: [...answeredQuizIds],
+    readStoryIds: [...readStoryIds],
   };
   return JSON.stringify(envelope);
 }
 
 export function deserializeSave(
   raw: string,
-): { progress: PlayerProgress; answeredQuizIds: string[] } | null {
+): { progress: PlayerProgress; answeredQuizIds: string[]; readStoryIds: string[] } | null {
   if (typeof raw !== 'string' || raw.trim().length === 0) return null;
 
   let parsed: unknown;
@@ -493,6 +502,17 @@ export function deserializeSave(
     }
   }
 
+  const readStoryIds: string[] = [];
+  if (Array.isArray(env.readStoryIds)) {
+    const seenStories = new Set<string>();
+    for (const sid of env.readStoryIds) {
+      if (typeof sid === 'string' && sid in ARTIFACT_STORIES_BY_ID && !seenStories.has(sid)) {
+        seenStories.add(sid);
+        readStoryIds.push(sid);
+      }
+    }
+  }
+
   const progress: PlayerProgress = {
     rf: clampNonNegInt(rawProg.rf, 0),
     kp: clampNonNegInt(rawProg.kp, 0),
@@ -506,7 +526,7 @@ export function deserializeSave(
     hintedChestId: typeof rawProg.hintedChestId === 'string' ? rawProg.hintedChestId : null,
   };
 
-  return { progress, answeredQuizIds };
+  return { progress, answeredQuizIds, readStoryIds };
 }
 
 function extractProgress(state: GameStoreState): PlayerProgress {
@@ -552,15 +572,6 @@ const SANDBOX_CONSUMABLES: ConsumablesInventory = {
   bomb_seismic: 20,
 };
 
-function pickHintedChestId(): string | null {
-  const priority: readonly ChestTier[] = ['royal_chest', 'rare_chest', 'common_chest'];
-  for (const tier of priority) {
-    const found = worldRuntime.buriedChests.find((c) => !c.extracted && c.tier === tier);
-    if (found) return found.id;
-  }
-  return null;
-}
-
 const DEFAULT_COOP_STATE: CoopSliceState = {
   status: 'solo',
   roomCode: null,
@@ -592,6 +603,7 @@ function createInitialSessionState(seed?: number) {
   return {
     ...createDefaultProgress(seed),
     answeredQuizIds: [] as string[],
+    readStoryIds: [] as string[],
     displayName: 'Nhà Khảo Cổ',
     pendingCampChests: [] as UnopenedChestItem[],
     coop: { ...DEFAULT_COOP_STATE },
@@ -910,6 +922,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({
       ...fresh,
       answeredQuizIds: [],
+      readStoryIds: [],
       pendingCampChests: [],
       displayName: cleanName || 'Nhà Khảo Cổ',
       coop: { ...DEFAULT_COOP_STATE },
@@ -1392,21 +1405,42 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       };
     }
 
-    const nextHint = quiz.grantsChestHint
-      ? (pickHintedChestId() ?? state.hintedChestId)
-      : state.hintedChestId;
-
+    // M13: Lore quizzes award Knowledge Points (+KP) purely; Radar stays Hot-Cold with no free hints.
     set({
       kp: state.kp + quiz.kpReward,
       answeredQuizIds: [...state.answeredQuizIds, quizId],
-      hintedChestId: nextHint,
+      hintedChestId: null,
     });
     get().saveToLocalStorage();
 
     return {
       correct: true,
       kpGained: quiz.kpReward,
-      hintedChestId: nextHint,
+      hintedChestId: null,
+    };
+  },
+
+  claimStoryReadReward(artifactId) {
+    const state = get();
+    const story = ARTIFACT_STORIES_BY_ID[artifactId];
+    if (!story) {
+      return { awarded: false, kpGained: 0 };
+    }
+    // Must own the artifact in museum (and not be in Test Island sandbox)
+    if (state.isTestIsland || !state.museum[artifactId]) {
+      return { awarded: false, kpGained: 0 };
+    }
+    if (state.readStoryIds.includes(artifactId)) {
+      return { awarded: false, kpGained: 0 };
+    }
+    set({
+      kp: state.kp + story.storyKpReward,
+      readStoryIds: [...state.readStoryIds, artifactId],
+    });
+    get().saveToLocalStorage();
+    return {
+      awarded: true,
+      kpGained: story.storyKpReward,
     };
   },
 
@@ -1539,7 +1573,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   saveToLocalStorage() {
     const state = get();
     if (state.isTestIsland) return;
-    const raw = serializeSave(extractProgress(state), state.answeredQuizIds);
+    const raw = serializeSave(
+      extractProgress(state),
+      state.answeredQuizIds,
+      Date.now(),
+      state.readStoryIds,
+    );
     activeStorageAdapter.setItem(activeSaveStorageKey, raw);
   },
 
@@ -1553,6 +1592,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({
       ...loaded.progress,
       answeredQuizIds: loaded.answeredQuizIds,
+      readStoryIds: loaded.readStoryIds,
       lastRadarScan: null,
       digProgress: 0,
       crosshairTarget: DEFAULT_CROSSHAIR_TARGET,

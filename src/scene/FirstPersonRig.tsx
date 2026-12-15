@@ -57,6 +57,7 @@ import {
   type WorldInteractable,
 } from '../store/worldRuntime';
 import type { Vec3Tuple } from '../types/game';
+import { isTouchMobileDevice } from '../utils/mobileOrientation';
 import { HeldToolModels, type HeldToolAnimState } from './HeldToolModels';
 
 const MOUSE_SENSITIVITY = 0.0022;
@@ -269,10 +270,20 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
   const sprayColorIndex = useGameStore((s) => s.sprayColorIndex);
   const activeModal = useGameStore((s) => s.activeModal);
   const uiMode = useGameStore((s) => s.uiMode);
+  const cameraShakeEnabled = useSettingsStore((s) => s.cameraShakeEnabled);
 
   const rigGroupRef = useRef<THREE.Group | null>(null);
   const spotLightRef = useRef<THREE.SpotLight | null>(null);
   const spotTargetRef = useRef<THREE.Object3D | null>(null);
+  const cameraShakeEnabledRef = useRef<boolean>(cameraShakeEnabled);
+
+  // Sync cameraShakeEnabled into ref for zero-stale useFrame access & immediate suppression
+  useEffect(() => {
+    cameraShakeEnabledRef.current = cameraShakeEnabled;
+    if (!cameraShakeEnabled) {
+      shakeRef.current = 0;
+    }
+  }, [cameraShakeEnabled]);
 
   // Mutable input & timing refs (zero React state at 60 Hz)
   const keysDownRef = useRef<Set<string>>(new Set());
@@ -474,6 +485,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     wasLockedRef.current = typeof document !== 'undefined' && document.pointerLockElement === domEl;
 
     const handleCanvasClick = (): void => {
+      if (isTouchMobileDevice()) return;
       const state = useGameStore.getState();
       if (state.activeModal !== null || state.uiMode !== 'exploring') return;
       if (document.pointerLockElement !== domEl) {
@@ -670,6 +682,88 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     const store = useGameStore.getState();
     const isExploring = store.uiMode === 'exploring' && store.activeModal === null;
     const keys = keysDownRef.current;
+    const touch = worldRuntime.touchInput;
+
+    // 0. Consume zero-GC Mobile Touch look deltas & quick actions
+    if (isExploring) {
+      if (touch.lookDeltaX !== 0 || touch.lookDeltaY !== 0) {
+        const { mouseSensitivity, invertY } = useSettingsStore.getState();
+        const touchSens = MOUSE_SENSITIVITY * 1.65 * mouseSensitivity;
+        const yDir = invertY ? -1 : 1;
+        const phys = worldRuntime.playerPhysics;
+        phys.yaw -= touch.lookDeltaX * touchSens;
+        phys.pitch = Math.max(
+          -PITCH_LIMIT,
+          Math.min(PITCH_LIMIT, phys.pitch - touch.lookDeltaY * touchSens * yDir),
+        );
+        touch.lookDeltaX = 0;
+        touch.lookDeltaY = 0;
+      }
+
+      if (touch.pendingActions.length > 0) {
+        const actions = touch.pendingActions.splice(0, touch.pendingActions.length);
+        for (const action of actions) {
+          if (action === 'interact_or_flashlight') {
+            const { origin: iOrig, dir: iDir } = getLookRay();
+            const looked = findLookedAtInteractable(iOrig, iDir, worldRuntime.interactables);
+            if (looked) {
+              if (looked.item.kind === 'return_hub') {
+                exitPointerLockSafe();
+                store.setAppScreen('hub');
+                break;
+              }
+              const modalId = mapInteractableToModal(looked.item.kind);
+              if (modalId) {
+                store.openModal(modalId, looked.item.artifactId);
+                break;
+              }
+            }
+            if (!isMuseumMode) {
+              store.toggleFlashlight();
+            }
+          } else if (!isMuseumMode) {
+            if (action === 'tool_pickaxe') {
+              store.setActiveTool('pickaxe');
+            } else if (action === 'tool_trowel_brush') {
+              store.setActiveTool('trowel_brush');
+            } else if (action === 'tool_radar') {
+              store.setActiveTool('radar');
+              triggerRadarPulse();
+            } else if (action === 'tool_ladder') {
+              store.setActiveTool('ladder');
+              const { origin: lOrig, dir: lDir } = getLookRay();
+              if (!findRetrievableLadder(lOrig, lDir, worldRuntime.placedLadders)) {
+                tryPlaceConsumableTool('ladder');
+              } else {
+                tryRetrieveLookedAtLadder();
+              }
+            } else if (action === 'tool_illuminator') {
+              store.setActiveTool('illuminator');
+              tryPlaceConsumableTool('illuminator');
+            } else if (action === 'tool_spray_paint') {
+              store.setActiveTool('spray_paint');
+              tryPlaceConsumableTool('spray_paint');
+            } else if (action === 'tool_bomb') {
+              store.setActiveTool('bomb');
+              tryPlaceConsumableTool('bomb');
+            } else if (action === 'use_battery_pack') {
+              store.useBatteryPackAction();
+            } else if (action === 'cycle_tool_variant') {
+              store.cycleSecondaryMode(false);
+            }
+          }
+        }
+      }
+    } else if (
+      touch.lookDeltaX !== 0 ||
+      touch.lookDeltaY !== 0 ||
+      touch.pendingActions.length > 0 ||
+      touch.primaryHeld ||
+      touch.moveX !== 0 ||
+      touch.moveY !== 0
+    ) {
+      worldRuntime.resetTouchInput();
+    }
 
     // 1. Hold-[F] ladder retrieval check (spec.md §1.2)
     if (
@@ -686,19 +780,24 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
       }
     }
 
-    // 2. Step FPS Physics (flat Museum Hall floor vs Island Smooth-Voxel physics)
+    // 2. Step FPS Physics (combining Keyboard WASD + Mobile Virtual Joystick seamlessly)
+    const kbFwd =
+      (keys.has(KEYBINDING_BY_ACTION.move_forward.code) ? 1 : 0) -
+      (keys.has(KEYBINDING_BY_ACTION.move_backward.code) ? 1 : 0);
+    const kbRight =
+      (keys.has(KEYBINDING_BY_ACTION.move_right.code) ? 1 : 0) -
+      (keys.has(KEYBINDING_BY_ACTION.move_left.code) ? 1 : 0);
+
     const moveInput: PlayerMoveInput = isExploring
       ? {
-          forward:
-            (keys.has(KEYBINDING_BY_ACTION.move_forward.code) ? 1 : 0) -
-            (keys.has(KEYBINDING_BY_ACTION.move_backward.code) ? 1 : 0),
-          right:
-            (keys.has(KEYBINDING_BY_ACTION.move_right.code) ? 1 : 0) -
-            (keys.has(KEYBINDING_BY_ACTION.move_left.code) ? 1 : 0),
-          jump: keys.has(KEYBINDING_BY_ACTION.jump_climb.code),
-          sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+          forward: Math.max(-1, Math.min(1, kbFwd + touch.moveY)),
+          right: Math.max(-1, Math.min(1, kbRight + touch.moveX)),
+          jump: keys.has(KEYBINDING_BY_ACTION.jump_climb.code) || touch.jump,
+          sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.sprint,
           holdingTrowel: !isMuseumMode && store.activeTool === 'trowel_brush',
-          recallHeld: !isMuseumMode && keys.has(KEYBINDING_BY_ACTION.emergency_retreat.code),
+          recallHeld:
+            !isMuseumMode &&
+            (keys.has(KEYBINDING_BY_ACTION.emergency_retreat.code) || touch.recallHeld),
         }
       : {
           forward: 0,
@@ -758,9 +857,11 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
       }
     }
 
-    // 3. Update walk bob & screen-shake decay
+    // 3. Update walk bob & screen-shake decay (respects cameraShakeEnabled comfort toggle)
+    const shakeAllowed = cameraShakeEnabledRef.current;
     const horizSpeed = Math.hypot(physState.velocity[0], physState.velocity[2]);
-    const isMoving = isExploring && horizSpeed > 0.25 && (physState.grounded || physState.onLadder);
+    const isMoving =
+      shakeAllowed && isExploring && horizSpeed > 0.25 && (physState.grounded || physState.onLadder);
     const anim = animRef.current;
     anim.walkAmount += ((isMoving ? 1 : 0) - anim.walkAmount) * Math.min(1, dt * 10);
     if (isMoving) {
@@ -768,10 +869,12 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
     }
     anim.radarPulseAge += dt;
 
-    if (shakeRef.current > 0) {
+    if (!shakeAllowed) {
+      shakeRef.current = 0;
+    } else if (shakeRef.current > 0) {
       shakeRef.current = Math.max(0, shakeRef.current - dt * 6.5);
     }
-    const shakeAmp = shakeRef.current * 0.016;
+    const shakeAmp = shakeAllowed ? shakeRef.current * 0.016 : 0;
     const shakeX = shakeAmp > 0 ? Math.sin(state.clock.elapsedTime * 78) * shakeAmp : 0;
     const shakeY = shakeAmp > 0 ? Math.cos(state.clock.elapsedTime * 64) * shakeAmp : 0;
 
@@ -930,7 +1033,7 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
             det.position[1] - eyeY,
             det.position[2] - eyeZ,
           );
-          if (dPlayer < 16) {
+          if (shakeAllowed && dPlayer < 16) {
             shakeRef.current = Math.min(1.5, shakeRef.current + (1 - dPlayer / 16) * 1.4);
           }
 
@@ -953,9 +1056,10 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
 
     // 7. Primary Tool Actions (Mining / Trowel Cleaning / Tool Placement) & Crosshair Raycast
     const { origin, dir } = getLookRay();
-    const isHoldingPrimary = isExploring && mouseDownRef.current;
-    const justPressedPrimary = isExploring && primaryPressPendingRef.current;
+    const isHoldingPrimary = isExploring && (mouseDownRef.current || touch.primaryHeld);
+    const justPressedPrimary = isExploring && (primaryPressPendingRef.current || touch.primaryJustPressed);
     primaryPressPendingRef.current = false;
+    touch.primaryJustPressed = false;
 
     anim.isBrushing = false;
 
@@ -1024,7 +1128,9 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
             colorHex: sDef.strongSpark ? '#7DD3FC' : '#FDBA74',
             count: sDef.strongSpark ? 18 : 9,
           });
-          shakeRef.current = Math.min(1, shakeRef.current + (sDef.strongSpark ? 0.85 : 0.42));
+          if (shakeAllowed) {
+            shakeRef.current = Math.min(1, shakeRef.current + (sDef.strongSpark ? 0.85 : 0.42));
+          }
         }
         worldRuntime.pushAudio({ kind: 'dig_hit', stratumId: mineRes.hit.stratumId });
       } else if (mineRes.status === 'carved' && mineRes.hit) {
@@ -1044,7 +1150,9 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
             colorHex: sDef.strongSpark ? '#7DD3FC' : '#FDBA74',
             count: sDef.strongSpark ? 24 : 12,
           });
-          shakeRef.current = Math.min(1, shakeRef.current + (sDef.strongSpark ? 0.95 : 0.5));
+          if (shakeAllowed) {
+            shakeRef.current = Math.min(1, shakeRef.current + (sDef.strongSpark ? 0.95 : 0.5));
+          }
         }
         worldRuntime.pushAudio({ kind: 'dig_carve', stratumId: mineRes.hit.stratumId });
 
@@ -1099,7 +1207,9 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
           colorHex: '#FDBA74',
           count: 8,
         });
-        shakeRef.current = Math.min(1, shakeRef.current + 0.45);
+        if (shakeAllowed) {
+          shakeRef.current = Math.min(1, shakeRef.current + 0.45);
+        }
         worldRuntime.pushAudio({ kind: 'dig_hit', stratumId: 'bedrock' });
       } else if (mineRes.status === 'chest_buffer_triggered' && mineRes.hit) {
         worldRuntime.worldEntitiesVersion++;
@@ -1122,7 +1232,9 @@ export function FirstPersonRig({ mode = 'island' }: FirstPersonRigProps): React.
           colorHex: '#FB7185',
           count: 12,
         });
-        shakeRef.current = Math.min(1, shakeRef.current + 0.55);
+        if (shakeAllowed) {
+          shakeRef.current = Math.min(1, shakeRef.current + 0.55);
+        }
         worldRuntime.pushAudio({ kind: 'clay_damage' });
       }
     } else {

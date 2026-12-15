@@ -335,7 +335,7 @@ describe('T6.4 — Radar proximity scan & continuous pip interval math', () => {
     }
   });
 
-  it('scanRadar: a chest standing exactly on the player gives proximity 1; hinted chest bypasses radius', () => {
+  it('scanRadar: a chest standing exactly on the player gives proximity 1; legacy hintedChestId never bypasses radius', () => {
     const on = scanRadar({
       playerPos: [5, 5, 5],
       playerYaw: 0,
@@ -352,13 +352,10 @@ describe('T6.4 — Radar proximity scan & continuous pip interval math', () => {
       radarLevel: 1,
       hintedChestId: 'hint',
     });
-    expect(hinted.pings).toHaveLength(1);
-    expect(hinted.pings[0].isHinted).toBe(true);
-    expect(hinted.pings[0].normalizedProximity).toBe(0);
-    expect(hinted.pings[0].relativeAngleRad).not.toBeNull();
+    expect(hinted.pings).toHaveLength(0);
   });
 
-  it('radar tier reveals scale with level (direction Lv.2+, distance Lv.3+, tier Lv.4+, X-ray Lv.5)', () => {
+  it('radar tier reveals scale cleanly in Hot-Cold mode (distance Lv.3+, tier Lv.4+, zero direction or X-ray)', () => {
     const run = (lvl: EquipmentLevel) =>
       scanRadar({
         playerPos: [0, 0, 0],
@@ -368,15 +365,14 @@ describe('T6.4 — Radar proximity scan & continuous pip interval math', () => {
         hintedChestId: null,
       }).pings[0];
     expect(run(1).relativeAngleRad).toBeNull();
-    expect(run(2).relativeAngleRad).not.toBeNull();
+    expect(run(2).relativeAngleRad).toBeNull();
     expect(run(2).distanceM).toBeNull();
     expect(run(3).distanceM).toBeCloseTo(4, 5);
     expect(run(3).tier).toBeNull();
     expect(run(4).tier).toBe('common_chest');
     expect(run(4).worldPosition).toBeNull();
-    expect(run(5).worldPosition).toEqual([0, 0, -4]);
-    // forward = -Z at yaw 0 => straight ahead (angle 0)
-    expect(run(2).relativeAngleRad).toBeCloseTo(0, 5);
+    expect(run(5).worldPosition).toBeNull();
+    expect(run(5).relativeAngleRad).toBeNull();
   });
 
   it('pip interval tightens linearly from 0.95s (edge) to 0.16s (on top of chest)', () => {
@@ -538,16 +534,17 @@ describe('T7.5 — Heritage Landing -> Auth -> Hub transitions & showHubIntro', 
     expect(gs().uiMode).toBe('modal');
   });
 
-  it('keeps showHubIntro false when restoreSession() resumes a logged-in user on reload', async () => {
+  it('always triggers mandatory showHubIntro true when restoreSession() resumes a logged-in user on reload (M20)', async () => {
     const res = await useAuthStore.getState().register('heritage_user', 'pass1234');
     expect(res.ok).toBe(true);
     expect(useGameStore.getState().appScreen).toBe('hub');
+    expect(useGameStore.getState().showHubIntro).toBe(true);
 
     // Simulate reload: reset appScreen & showHubIntro, then call restoreSession()
     useGameStore.setState({ appScreen: 'landing', showHubIntro: false });
     const restored = useAuthStore.getState().restoreSession();
     expect(restored?.username).toBe('heritage_user');
     expect(useGameStore.getState().appScreen).toBe('hub');
-    expect(useGameStore.getState().showHubIntro).toBe(false);
+    expect(useGameStore.getState().showHubIntro).toBe(true);
   });
 });

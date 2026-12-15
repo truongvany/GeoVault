@@ -1,24 +1,27 @@
 /**
- * T7.4 (Craft Upgrade) — Cinematic 2.4-second Ngọc Lũ Bronze Drum Entrance Intro.
- * Uses the 100% historically faithful `<NgocLuDrumSvg detailed />` centerpiece with
- * volumetric rotating god-rays, expanding golden/jade shockwave rings, 14 radial ember
- * streaks, and an engraved metallic serif title. Respects `prefers-reduced-motion`.
+ * T20.2 — Mandatory 2.8-second Cinematic Temple Gate Entrance Intro.
+ * - Zero skip button & zero keyboard cancel: ALWAYS plays in full whenever entering the 3D Lobby
+ * - Dual Carved Obsidian & Cast-Bronze Temple Gate Doors split smoothly apart in the final 850ms,
+ *   unveiling the live 3D Relic Sanctuary directly beneath
+ * - Synchronized with the 14-ray Ngọc Lũ Sunburst seal, volumetric god-rays, and subtle bronze chime
+ * - Respects `prefers-reduced-motion` (calm 950ms reveal, still mandatory without skip)
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { soundSynth } from '../audio/soundSynth';
 import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/useGameStore';
 import { NgocLuDrumSvg } from './components/NgocLuDrumSvg';
 
-const INTRO_DURATION_MS = 2400;
-const INTRO_FADE_START_MS = 1920;
-const REDUCED_DURATION_MS = 400;
-const REDUCED_FADE_START_MS = 180;
+const INTRO_SPLIT_START_MS = 1950;
+const INTRO_TOTAL_MS = 2800;
+const REDUCED_SPLIT_START_MS = 550;
+const REDUCED_TOTAL_MS = 950;
 
 const EMBER_RAYS = Array.from({ length: 14 }, (_, i) => ({
   angle: (i * 360) / 14,
-  length: i % 2 === 0 ? 116 : 88,
-  delayMs: (i % 5) * 65,
+  length: i % 2 === 0 ? 124 : 92,
+  delayMs: (i % 5) * 70,
   jade: i % 4 === 2,
 }));
 
@@ -28,15 +31,13 @@ export function HubEntranceIntro() {
   const displayName = useGameStore((s) => s.displayName);
   const user = useAuthStore((s) => s.user);
 
-  const [fadingOut, setFadingOut] = useState(false);
-
-  const dismiss = useCallback(() => {
-    setShowHubIntro(false);
-  }, [setShowHubIntro]);
+  const [openingDoors, setOpeningDoors] = useState(false);
+  const [progressActive, setProgressActive] = useState(false);
 
   useEffect(() => {
     if (!showHubIntro) {
-      setFadingOut(false);
+      setOpeningDoors(false);
+      setProgressActive(false);
       return;
     }
 
@@ -45,30 +46,35 @@ export function HubEntranceIntro() {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const fadeMs = prefersReduced ? REDUCED_FADE_START_MS : INTRO_FADE_START_MS;
-    const totalMs = prefersReduced ? REDUCED_DURATION_MS : INTRO_DURATION_MS;
+    const splitMs = prefersReduced ? REDUCED_SPLIT_START_MS : INTRO_SPLIT_START_MS;
+    const totalMs = prefersReduced ? REDUCED_TOTAL_MS : INTRO_TOTAL_MS;
 
-    setFadingOut(false);
+    setOpeningDoors(false);
+    setProgressActive(false);
 
-    const fadeTimer = window.setTimeout(() => {
-      setFadingOut(true);
-    }, fadeMs);
+    // Subtle ceremonial bronze chime (gracefully no-ops if browser hasn't unlocked audio yet)
+    try {
+      soundSynth.playStoryChime();
+    } catch {
+      // Ignore autoplay lock
+    }
+
+    const rafId = window.requestAnimationFrame(() => {
+      setProgressActive(true);
+    });
+
+    const splitTimer = window.setTimeout(() => {
+      setOpeningDoors(true);
+    }, splitMs);
 
     const endTimer = window.setTimeout(() => {
       setShowHubIntro(false);
     }, totalMs);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
-        setShowHubIntro(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-
     return () => {
-      window.clearTimeout(fadeTimer);
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(splitTimer);
       window.clearTimeout(endTimer);
-      window.removeEventListener('keydown', onKeyDown);
     };
   }, [showHubIntro, setShowHubIntro]);
 
@@ -78,68 +84,78 @@ export function HubEntranceIntro() {
 
   return (
     <div
-      role="dialog"
-      aria-label="Khai mở hành trình khảo cổ"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#0B0907] select-none transition-opacity duration-500 ${
-        fadingOut ? 'opacity-0' : 'opacity-100'
-      }`}
+      role="status"
+      aria-live="polite"
+      aria-label="Đang khai mở Đại Sảnh Khảo Cổ GeoVault"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden select-none"
     >
-      {/* Inline stone micro-grain to eliminate flat digital banding */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.045]"
-      >
-        <filter id="introStoneGrain">
-          <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#introStoneGrain)" />
-      </svg>
-
-      {/* Deep obsidian & warm amber-jade radial glow */}
+      {/* LEFT CARVED OBSIDIAN TEMPLE GATE LEAF */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="absolute inset-y-0 left-0 w-1/2 overflow-hidden bg-[#090705] transition-transform duration-[850ms] ease-[cubic-bezier(0.76,0,0.24,1)]"
         style={{
-          background:
-            'radial-gradient(circle at 50% 45%, rgba(212,163,89,0.24) 0%, rgba(168,118,45,0.12) 24%, rgba(45,212,191,0.065) 44%, rgba(11,9,7,0.98) 72%)',
-        }}
-      />
-
-      {/* Rotating Volumetric God-Ray Beams behind the Bronze Drum */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[45%] h-[135vmax] w-[135vmax] -translate-x-1/2 -translate-y-1/2 opacity-45"
-        style={{
-          WebkitMaskImage: 'radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 36%, transparent 66%)',
-          maskImage: 'radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 36%, transparent 66%)',
+          transform: openingDoors ? 'translateX(-102%)' : 'translateX(0%)',
+          backgroundImage:
+            'radial-gradient(circle at 100% 48%, rgba(212,163,89,0.22) 0%, rgba(28,20,12,0.72) 34%, rgba(9,7,5,0.99) 76%)',
         }}
       >
-        <div
-          className="h-full w-full"
-          style={{
-            background:
-              'conic-gradient(from 0deg, transparent 0deg, rgba(245,158,11,0.28) 9deg, transparent 22deg, transparent 51deg, rgba(45,212,191,0.16) 60deg, transparent 74deg, transparent 104deg, rgba(212,163,89,0.26) 114deg, transparent 128deg, transparent 162deg, rgba(245,158,11,0.24) 172deg, transparent 186deg, transparent 224deg, rgba(45,212,191,0.14) 234deg, transparent 248deg, transparent 288deg, rgba(212,163,89,0.25) 298deg, transparent 314deg, transparent 360deg)',
-            animation: 'spin-drum 42s linear infinite',
-          }}
-        />
+        {/* Engraved inner brass gate border + corner framing */}
+        <div className="absolute inset-y-0 right-0 w-[2px] bg-gradient-to-b from-transparent via-[#F5C563]/85 to-transparent shadow-[0_0_24px_rgba(245,158,11,0.75)]" />
+        <div className="absolute inset-y-8 right-5 w-px bg-gradient-to-b from-transparent via-[#D4A359]/25 to-transparent" />
+        <div className="pointer-events-none absolute left-6 top-6 h-10 w-10 border-l-2 border-t-2 border-[#D4A359]/45" />
+        <div className="pointer-events-none absolute bottom-6 left-6 h-10 w-10 border-b-2 border-l-2 border-[#D4A359]/45" />
       </div>
 
-      {/* Top-right Carved Obsidian Skip Button */}
-      <button
-        type="button"
-        onClick={dismiss}
-        className="bronze-sheen absolute right-5 top-5 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#D4A359]/45 bg-[#14100C]/90 px-4 py-1.5 text-xs font-semibold tracking-wide text-[#F3D59B] shadow-[0_4px_20px_rgba(0,0,0,0.65)] backdrop-blur-md transition hover:border-[#F59E0B] hover:text-amber-100"
+      {/* RIGHT CARVED OBSIDIAN TEMPLE GATE LEAF */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 right-0 w-1/2 overflow-hidden bg-[#090705] transition-transform duration-[850ms] ease-[cubic-bezier(0.76,0,0.24,1)]"
+        style={{
+          transform: openingDoors ? 'translateX(102%)' : 'translateX(0%)',
+          backgroundImage:
+            'radial-gradient(circle at 0% 48%, rgba(212,163,89,0.22) 0%, rgba(28,20,12,0.72) 34%, rgba(9,7,5,0.99) 76%)',
+        }}
       >
-        Bỏ qua →
-      </button>
+        {/* Engraved inner brass gate border + corner framing */}
+        <div className="absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-transparent via-[#F5C563]/85 to-transparent shadow-[0_0_24px_rgba(245,158,11,0.75)]" />
+        <div className="absolute inset-y-8 left-5 w-px bg-gradient-to-b from-transparent via-[#D4A359]/25 to-transparent" />
+        <div className="pointer-events-none absolute right-6 top-6 h-10 w-10 border-r-2 border-t-2 border-[#D4A359]/45" />
+        <div className="pointer-events-none absolute bottom-6 right-6 h-10 w-10 border-b-2 border-r-2 border-[#D4A359]/45" />
+      </div>
 
-      {/* Centerpiece Authentic Ngọc Lũ Bronze Drum Reveal */}
-      <div className="relative z-10 flex flex-col items-center px-6 text-center">
+      {/* CENTRAL SEAL MEDALLION, VOLUMETRIC GOD-RAYS & TITLE (fades cleanly as gates split!) */}
+      <div
+        className={`relative z-10 flex flex-col items-center px-6 text-center transition-all duration-500 ease-out ${
+          openingDoors ? 'scale-110 opacity-0' : 'scale-100 opacity-100'
+        }`}
+      >
+        {/* Rotating Volumetric Sun Rays behind the Seal */}
         <div
-          className="relative flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72"
-          style={{ animation: 'drum-flare 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[40%] h-[110vmax] w-[110vmax] -translate-x-1/2 -translate-y-1/2 opacity-45"
+          style={{
+            WebkitMaskImage:
+              'radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.32) 32%, transparent 62%)',
+            maskImage:
+              'radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.32) 32%, transparent 62%)',
+          }}
         >
-          {/* 3 Staggered Expanding Golden & Jade Energy Shockwave Rings */}
+          <div
+            className="h-full w-full"
+            style={{
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(245,158,11,0.3) 10deg, transparent 22deg, transparent 52deg, rgba(45,212,191,0.16) 62deg, transparent 76deg, transparent 106deg, rgba(212,163,89,0.28) 118deg, transparent 132deg, transparent 168deg, rgba(245,158,11,0.25) 180deg, transparent 196deg, transparent 234deg, rgba(45,212,191,0.15) 246deg, transparent 262deg, transparent 296deg, rgba(212,163,89,0.26) 308deg, transparent 324deg, transparent 360deg)',
+              animation: 'spin-drum 36s linear infinite',
+            }}
+          />
+        </div>
+
+        {/* Centerpiece Authentic Ngọc Lũ 14-Ray Bronze Sun Crest */}
+        <div
+          className="relative flex h-56 w-56 items-center justify-center sm:h-64 sm:w-64"
+          style={{ animation: 'drum-flare 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
+        >
+          {/* Expanding golden & jade shockwave rings */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-1 rounded-full border border-[#F59E0B]/55 animate-ping"
@@ -147,15 +163,15 @@ export function HubEntranceIntro() {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-3 rounded-full border border-[#D4A359]/35 animate-ping"
-            style={{ animationDuration: '2.4s', animationDelay: '0.25s' }}
+            className="pointer-events-none absolute -inset-4 rounded-full border border-[#D4A359]/30 animate-ping"
+            style={{ animationDuration: '2.5s', animationDelay: '0.25s' }}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-7 rounded-full border border-[#2DD4BF]/25"
+            className="pointer-events-none absolute -inset-8 rounded-full border border-[#2DD4BF]/20"
           />
 
-          {/* 14 Radial Glowing Ember Streaks Bursting from the 14-Ray Sun Core */}
+          {/* 14 Radial Glowing Ember Streaks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             {EMBER_RAYS.map((ray) => (
               <span
@@ -164,7 +180,7 @@ export function HubEntranceIntro() {
                 style={{
                   width: `${ray.length}px`,
                   height: '1.5px',
-                  transform: `translateY(-50%) rotate(${ray.angle}deg) translateX(42px)`,
+                  transform: `translateY(-50%) rotate(${ray.angle}deg) translateX(46px)`,
                   background: ray.jade
                     ? 'linear-gradient(90deg, rgba(45,212,191,0.9), rgba(212,163,89,0.4), transparent)'
                     : 'linear-gradient(90deg, rgba(254,243,199,0.95), rgba(245,158,11,0.45), transparent)',
@@ -178,38 +194,40 @@ export function HubEntranceIntro() {
             ))}
           </div>
 
-          {/* 100% Historically Authentic Ngọc Lũ Bronze Drum SVG */}
           <div
-            className="relative h-full w-full rounded-full p-1 drop-shadow-[0_0_38px_rgba(212,163,89,0.42)]"
-            style={{ animation: 'spin-drum 36s linear infinite' }}
+            className="relative z-10 h-full w-full"
+            style={{ animation: 'spin-drum 28s linear infinite' }}
           >
-            <NgocLuDrumSvg detailed className="h-full w-full" />
+            <NgocLuDrumSvg
+              detailed
+              className="h-full w-full drop-shadow-[0_0_38px_rgba(245,158,11,0.45)]"
+            />
           </div>
         </div>
 
-        {/* Engraved Metallic Heritage Typography Reveal */}
-        <div className="mt-7 flex flex-col items-center">
-          <div className="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.36em] text-[#2DD4BF]/90">
-            <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#2DD4BF]/70" />
-            <span>Di Sản Khảo Cổ Việt Nam</span>
-            <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#2DD4BF]/70" />
+        {/* Engraved Game Emblem Title */}
+        <p className="mt-6 text-[11px] font-semibold tracking-[0.34em] uppercase text-[#D4A359]/90">
+          Kho Tàng Địa Tầng · Khai Mở Đại Sảnh
+        </p>
+        <h1 className="font-heritage mt-2 bg-gradient-to-b from-[#FFF7DF] via-[#F4CA73] to-[#B67E2F] bg-clip-text text-4xl font-semibold tracking-[0.22em] text-transparent sm:text-5xl">
+          GEOVAULT
+        </h1>
+        <p className="mt-2.5 text-sm text-[#D6C6B0]">
+          Chào mừng trở lại,{' '}
+          <span className="font-semibold text-[#FDE68A]">{explorerName}</span>
+        </p>
+
+        {/* Sleek Bronze Gate-Unlock Progress Filament (NO Skip Button!) */}
+        <div className="mt-7 flex w-56 flex-col items-center gap-2">
+          <div className="h-[2px] w-full overflow-hidden rounded-full bg-[#D4A359]/20">
+            <div
+              className="h-full origin-left bg-gradient-to-r from-[#D4A359] via-[#FDE68A] to-[#5EEAD4] transition-transform duration-[1900ms] ease-out"
+              style={{ transform: progressActive ? 'scaleX(1)' : 'scaleX(0.04)' }}
+            />
           </div>
-
-          <h1 className="font-heritage bronze-sheen mt-3 bg-gradient-to-r from-[#D4A359] via-[#FFF3CC] to-[#C89B4B] bg-clip-text px-2 text-3xl font-bold tracking-[0.1em] text-transparent drop-shadow-[0_4px_22px_rgba(245,158,11,0.3)] sm:text-4xl">
-            KHAI MỞ HÀNH TRÌNH KHẢO CỔ
-          </h1>
-
-          <p className="mt-2 text-sm font-medium tracking-wide text-[#C4A882] sm:text-base">
-            Chào mừng Nhà Khảo Cổ{' '}
-            <span className="font-bold text-[#FEF3C7]">{explorerName}</span>
-          </p>
-
-          {/* Engraved Double-Hairline Bronze Ornament */}
-          <div className="mt-5 flex items-center gap-3">
-            <span className="h-px w-20 bg-gradient-to-r from-transparent via-[#8C6226] to-[#D4A359]" />
-            <span className="h-2.5 w-2.5 rotate-45 border border-[#F59E0B] bg-[#14100C] shadow-[0_0_10px_rgba(45,212,191,0.75)]" />
-            <span className="h-px w-20 bg-gradient-to-l from-transparent via-[#8C6226] to-[#D4A359]" />
-          </div>
+          <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9A8A77]">
+            Đang mở cổng đại sảnh 3D
+          </span>
         </div>
       </div>
     </div>

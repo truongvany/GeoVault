@@ -81,7 +81,11 @@ interface LocalIdentity {
 
 function getApiBaseUrl(): string {
   const raw = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? '';
-  return raw.replace(/\/+$/, '');
+  if (raw) return raw.replace(/\/+$/, '');
+  if (import.meta.env.VITE_SAME_ORIGIN_API === 'true' && typeof window !== 'undefined') {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return '';
 }
 
 function getWsBaseUrl(): string {

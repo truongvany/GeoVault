@@ -118,19 +118,18 @@ function configureAtlasTexture(
   return tex;
 }
 
-const STRATA_DETAIL_ATLAS_KEY = 'strata_detail_atlas_v2_1024';
-const STRATA_BUMP_ATLAS_KEY = 'strata_bump_atlas_v2_1024';
+const STRATA_DETAIL_ATLAS_KEY = 'strata_detail_atlas_v3_1024';
+const STRATA_BUMP_ATLAS_KEY = 'strata_bump_atlas_v3_1024';
 const CLAY_SHELL_COLOR_KEY = 'clay_shell_color_v1';
 const CLAY_SHELL_BUMP_KEY = 'clay_shell_bump_v1';
 
 /**
  * Generates both high-resolution 1024×1024 2×2 Photorealistic Strata Atlases (512×512 per stratum):
- * ZERO thick black Voronoi polygon grids — pure multi-octave fBM mineral grain, subtle organic
- * sedimentary streaks, pebble speckles & micro-pitting:
- * - (0,0) Top-Left:     Alluvial Sand (warm sandy silt, quartz grit, gentle water/wind sediment streaks)
- * - (1,0) Top-Right:    Rammed Earth (rich natural loamy soil, horizontal sedimentary strata, tiny clay flecks)
- * - (0,1) Bottom-Left:  Ancient Limestone (natural weathered grey-beige mountain rock, mineral speckle, soft crevices)
- * - (1,1) Bottom-Right: Sealed Monolith (deep dark basalt/obsidian mineral grain + delicate thin crystalline veins)
+ * Distinct geological micro-relief across all 4 diggable strata with periodic tileable continuity:
+ * - (0,0) Top-Left:     Alluvial Sand (fine sandy grain, quartz grit, fluvial/wind sediment ripples)
+ * - (1,0) Top-Right:    Rammed Earth (compacted horizontal sedimentary layers + weathered staggered brick courses)
+ * - (0,1) Bottom-Left:  Ancient Limestone (blocky fractured karst limestone ledges, stepped rock joints & pores)
+ * - (1,1) Bottom-Right: Sealed Monolith (faceted dark-obsidian basalt cleavage planes + delicate crystalline veins)
  */
 function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
   const cachedDetail = textureCache.get(STRATA_DETAIL_ATLAS_KEY);
@@ -184,141 +183,187 @@ function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
       const u = tx / tileSize;
 
       // ------------------------------------------------------------------
-      // (0,0) Alluvial Sand: fine warm sandy silt, quartz grains & gentle sediment streaks
+      // (0,0) Alluvial Sand: fine warm sandy silt, crisp quartz grains & sediment ripple laminations
       // ------------------------------------------------------------------
       {
         const macro = tileFbm2D(u, v, 4, 101);
-        const streakWarp = (macro - 0.5) * 0.14;
-        const streak = Math.sin((v * 9.0 + u * 0.8 + streakWarp) * Math.PI * 2) * 0.5 + 0.5;
+        const streakWarp = (macro - 0.5) * 0.16;
+        const ripple = Math.sin((v * 11.0 + u * 0.6 + streakWarp) * Math.PI * 2) * 0.5 + 0.5;
+        const microRipple = Math.sin((v * 28.0 - u * 1.0 + streakWarp * 2.0) * Math.PI * 2) * 0.5 + 0.5;
         const grit = tileNoise2D(u, v, 64, 113);
         const fineGrain = tileNoise2D(u, v, 128, 127);
+        const ultraGrain = tileNoise2D(u, v, 256, 137);
         const pebble = tileNoise2D(u, v, 32, 131);
 
-        const isQuartz = fineGrain > 0.90;
-        const isDarkSpeck = pebble < 0.08;
+        const isQuartz = fineGrain > 0.89 && ultraGrain > 0.58;
+        const isDarkSpeck = pebble < 0.085;
 
         const lum =
           0.66 +
-          (macro - 0.5) * 0.20 +
-          (streak - 0.5) * 0.14 +
-          (grit - 0.5) * 0.16 +
-          (fineGrain - 0.5) * 0.12;
-        const r = lum * 1.05 + (isQuartz ? 0.12 : 0) - (isDarkSpeck ? 0.12 : 0);
-        const g = lum * 0.99 + (isQuartz ? 0.10 : 0) - (isDarkSpeck ? 0.13 : 0);
-        const b = lum * 0.86 + (isQuartz ? 0.07 : 0) - (isDarkSpeck ? 0.14 : 0);
+          (macro - 0.5) * 0.18 +
+          (ripple - 0.5) * 0.14 +
+          (grit - 0.5) * 0.17 +
+          (fineGrain - 0.5) * 0.13 +
+          (ultraGrain - 0.5) * 0.08;
+        const r = lum * 1.06 + (isQuartz ? 0.14 : 0) - (isDarkSpeck ? 0.13 : 0);
+        const g = lum * 0.99 + (isQuartz ? 0.12 : 0) - (isDarkSpeck ? 0.14 : 0);
+        const b = lum * 0.85 + (isQuartz ? 0.09 : 0) - (isDarkSpeck ? 0.15 : 0);
         const h =
-          0.42 +
-          (macro - 0.5) * 0.24 +
-          streak * 0.18 +
-          (grit - 0.5) * 0.22 +
-          (fineGrain - 0.5) * 0.16 +
-          (isQuartz ? 0.08 : 0);
+          0.44 +
+          (macro - 0.5) * 0.22 +
+          (ripple - 0.5) * 0.22 +
+          (microRipple - 0.5) * 0.09 +
+          (grit - 0.5) * 0.26 +
+          (fineGrain - 0.5) * 0.22 +
+          (ultraGrain - 0.5) * 0.12 +
+          (isQuartz ? 0.10 : 0) -
+          (isDarkSpeck ? 0.09 : 0);
 
         writePixel(tx, ty, r, g, b, h);
       }
 
       // ------------------------------------------------------------------
-      // (1,0) Rammed Earth: natural loamy soil, organic sedimentary layers & tiny clay flecks
+      // (1,0) Rammed Earth: compacted horizontal earth strata + weathered ancient brick layers
       // ------------------------------------------------------------------
       {
-        const warp = (tileFbm2D(u, v, 4, 211) - 0.5) * 0.12;
-        const layerFbm = tileFbm2D(u * 0.5, v * 2.2 + warp, 6, 223);
-        const soilMacro = tileFbm2D(u, v, 6, 233);
+        const macroWarp = (tileFbm2D(u, v, 4, 211) - 0.5) * 0.075;
+        const vStrat = v + macroWarp;
+        // Distinct compacted horizontal rammed-earth bands (periodic integer counts: 8 & 16 bands/tile)
+        const bandPhase = ((vStrat * 8.0) % 1 + 1) % 1;
+        const bandIndex = Math.floor(vStrat * 8.0 + 16) % 8;
+        const bandTone = hash2D(bandIndex, 3, 229);
+        const seamDistH = Math.min(bandPhase, 1.0 - bandPhase);
+        const horizSeam = 1.0 - smoothstep(0.018, 0.075, seamDistH);
+
+        // Staggered weathered ancient brick/terracotta joints embedded in compacted earth courses
+        const brickRowOffset = (bandIndex % 2) * 0.5;
+        const brickU = ((u * 4.0 + brickRowOffset + (tileFbm2D(u, v, 8, 217) - 0.5) * 0.08) % 1 + 1) % 1;
+        const brickCol = Math.floor(u * 4.0 + brickRowOffset + 8) % 4;
+        const brickCellHash = hash2D(brickCol, bandIndex, 239);
+        // Only ~55% of cells have exposed weathered brick faces; the rest stay compacted earth
+        const isBrickCourse = smoothstep(0.38, 0.58, brickCellHash);
+        const seamDistV = Math.min(brickU, 1.0 - brickU);
+        const vertJoint = (1.0 - smoothstep(0.014, 0.055, seamDistV)) * isBrickCourse;
+        const jointRecess = clamp01(horizSeam * 0.85 + vertJoint * 0.72);
+
+        const layerFbm = tileFbm2D(u, vStrat, 6, 223);
+        const soilMacro = tileFbm2D(u, v, 8, 233);
         const soilGrit = tileNoise2D(u, v, 64, 241);
         const microPit = tileNoise2D(u, v, 128, 251);
 
-        // Subtle organic reddish terracotta/clay mineral flecks (small natural grains, not big blocks)
         const fleck = tileNoise2D(u, v, 48, 263);
-        const isRedClay = fleck > 0.88;
+        const isRedClay = fleck > 0.86 || (isBrickCourse > 0.6 && soilGrit > 0.45);
         const isPaleLime = microPit > 0.93 && gritCheck(u, v);
 
-        let r: number;
-        let g: number;
-        let b: number;
-        let h: number;
+        const baseLum =
+          0.56 +
+          (bandTone - 0.5) * 0.16 +
+          (layerFbm - 0.5) * 0.24 +
+          (soilMacro - 0.5) * 0.20 +
+          (soilGrit - 0.5) * 0.18 +
+          (microPit - 0.5) * 0.09;
+        const lum = baseLum * (1.0 - jointRecess * 0.36);
 
-        if (isRedClay) {
-          const s = 0.78 + soilGrit * 0.24;
-          r = 0.94 * s;
-          g = 0.58 * s;
-          b = 0.42 * s;
-          h = 0.62 + soilGrit * 0.16;
+        let r = lum * (1.07 + isBrickCourse * 0.08);
+        let g = lum * (0.92 - isBrickCourse * 0.05);
+        let b = lum * (0.78 - isBrickCourse * 0.07);
+
+        if (isRedClay && jointRecess < 0.35) {
+          const blend = isBrickCourse > 0.6 ? 0.34 : 0.55;
+          r = r * (1 - blend) + 0.86 * lum * 1.28 * blend;
+          g = g * (1 - blend) + 0.52 * lum * 1.20 * blend;
+          b = b * (1 - blend) + 0.38 * lum * 1.15 * blend;
         } else if (isPaleLime) {
-          r = 0.90;
-          g = 0.85;
-          b = 0.75;
-          h = 0.64;
-        } else {
-          const lum =
-            0.56 +
-            (layerFbm - 0.5) * 0.30 +
-            (soilMacro - 0.5) * 0.24 +
-            (soilGrit - 0.5) * 0.18 +
-            (microPit - 0.5) * 0.10;
-          r = lum * 1.07;
-          g = lum * 0.93;
-          b = lum * 0.80;
-          h =
-            0.46 +
-            (layerFbm - 0.5) * 0.28 +
-            (soilMacro - 0.5) * 0.26 +
-            (soilGrit - 0.5) * 0.22 -
-            (microPit < 0.12 ? 0.16 : 0);
+          r = 0.88;
+          g = 0.83;
+          b = 0.73;
         }
+
+        const faceRelief =
+          0.54 +
+          (bandTone - 0.5) * 0.18 +
+          isBrickCourse * 0.12 +
+          (layerFbm - 0.5) * 0.22 +
+          (soilGrit - 0.5) * 0.22 -
+          (microPit < 0.14 ? 0.16 : 0);
+        const h = faceRelief * (1.0 - jointRecess * 0.62) + 0.14 * jointRecess;
 
         writePixel(tx + tileSize, ty, r, g, b, h);
       }
 
       // ------------------------------------------------------------------
-      // (0,1) Ancient Limestone: realistic weathered grey-beige mountain rock & soft crevices
+      // (0,1) Ancient Limestone: blocky fractured karst limestone relief, stepped bedding & rock joints
       // ------------------------------------------------------------------
       {
         const rockBroad = tileFbm2D(u, v, 4, 311);
         const rockMid = tileFbm2D(u + 0.19, v + 0.37, 10, 331);
-        const strataStreak = tileFbm2D(u * 0.6 + (rockBroad - 0.5) * 0.15, v * 1.8, 6, 347);
+        const warpU = (rockBroad - 0.5) * 0.14 + (rockMid - 0.5) * 0.05;
+        const warpV = (tileFbm2D(u + 0.53, v + 0.11, 5, 347) - 0.5) * 0.12;
+
+        // Blocky fractured limestone strata courses (4 horizontal bedding ledges × 3 staggered rock blocks)
+        const vCourse = ((v + warpV) * 4.0 % 1 + 1) % 1;
+        const rowId = Math.floor((v + warpV) * 4.0 + 8) % 4;
+        const uShift = (rowId * 0.37) % 1;
+        const uBlock = (((u + warpU) * 3.0 + uShift) % 1 + 1) % 1;
+        const colId = Math.floor((u + warpU) * 3.0 + uShift + 6) % 3;
+        const blockHeightBias = (hash2D(colId, rowId, 383) - 0.5) * 0.24;
+        const blockToneBias = (hash2D(colId, rowId, 389) - 0.5) * 0.14;
+
+        // Beveled stone block edges & deep stepped fracture joints
+        const edgeV = Math.min(vCourse, 1.0 - vCourse);
+        const edgeU = Math.min(uBlock, 1.0 - uBlock);
+        const bedJoint = 1.0 - smoothstep(0.015, 0.068, edgeV);
+        const crossJoint = 1.0 - smoothstep(0.012, 0.056, edgeU);
+        const bevelV = smoothstep(0.025, 0.13, edgeV);
+        const bevelU = smoothstep(0.022, 0.11, edgeU);
+        const blockBevel = bevelV * bevelU;
+
+        // Secondary diagonal hairline karst fractures via ridged fBM
+        const ridge1 = Math.abs(tileFbm2D(u + warpU * 0.5, v + warpV * 0.5, 6, 367) - 0.5);
+        const ridge2 = Math.abs(tileFbm2D(u + 0.41, v + 0.23, 14, 379) - 0.5);
+        const hairlineFracture =
+          (1.0 - smoothstep(0.006, 0.026, ridge1)) * 0.52 +
+          (1.0 - smoothstep(0.005, 0.020, ridge2)) * 0.28;
+        const crevice = clamp01(Math.max(bedJoint * 0.92, crossJoint * 0.80) + hairlineFracture * 0.55);
+
         const mineralSpeckle = tileNoise2D(u, v, 96, 353);
         const finePore = tileNoise2D(u, v, 128, 359);
-
-        // Soft organic hairline rock crevices via ridged fBM (NO polygon honeycomb grid!)
-        const ridge1 = Math.abs(tileFbm2D(u, v, 5, 367) - 0.5);
-        const ridge2 = Math.abs(tileFbm2D(u + 0.41, v + 0.23, 12, 379) - 0.5);
-        const softCrevice =
-          (1.0 - smoothstep(0.008, 0.032, ridge1)) * 0.48 +
-          (1.0 - smoothstep(0.006, 0.022, ridge2)) * 0.26;
-        const crevice = clamp01(softCrevice);
-
-        const pit = finePore < 0.10 ? 0.14 : 0.0;
-        const micaGlint = mineralSpeckle > 0.92 ? 0.10 : 0.0;
+        const pit = finePore < 0.12 ? 0.16 : 0.0;
+        const calciteGlint = mineralSpeckle > 0.91 ? 0.12 : 0.0;
 
         const baseLum =
-          0.66 +
-          (rockBroad - 0.5) * 0.28 +
-          (rockMid - 0.5) * 0.22 +
-          (strataStreak - 0.5) * 0.16 +
-          (mineralSpeckle - 0.5) * 0.16 -
+          0.65 +
+          blockToneBias +
+          (rockBroad - 0.5) * 0.24 +
+          (rockMid - 0.5) * 0.20 +
+          (mineralSpeckle - 0.5) * 0.15 -
           pit +
-          micaGlint;
-        const lum = baseLum * (1.0 - crevice * 0.46);
+          calciteGlint;
+        // Subtle light-catching chipped highlight right along the top bevel lip of limestone blocks
+        const lipHighlight = (1.0 - bevelV) * smoothstep(0.015, 0.045, edgeV) * 0.08;
+        const lum = (baseLum + lipHighlight) * (1.0 - crevice * 0.52);
 
-        // Subtle warm ochre weathering mixed with natural grey-beige stone
-        const warmTint = smoothstep(0.45, 0.80, rockBroad);
+        const warmTint = smoothstep(0.42, 0.80, rockBroad);
         const r = lum * (1.00 + warmTint * 0.05);
         const g = lum * (0.98 + warmTint * 0.01);
         const b = lum * (0.94 - warmTint * 0.05);
+
+        const blockSurfaceH =
+          0.56 +
+          blockHeightBias +
+          (rockBroad - 0.5) * 0.22 +
+          (rockMid - 0.5) * 0.24 +
+          (mineralSpeckle - 0.5) * 0.16 -
+          pit * 1.15;
         const h =
-          (0.52 +
-            (rockBroad - 0.5) * 0.34 +
-            (rockMid - 0.5) * 0.26 +
-            (mineralSpeckle - 0.5) * 0.18 -
-            pit * 1.1) *
-            (1.0 - crevice * 0.65) +
-          0.14 * crevice;
+          blockSurfaceH * (0.45 + 0.55 * blockBevel) * (1.0 - crevice * 0.72) +
+          0.08 * crevice;
 
         writePixel(tx, ty + tileSize, r, g, b, h);
       }
 
       // ------------------------------------------------------------------
-      // (1,1) Sealed Monolith: dark basalt/obsidian mineral grain + delicate thin cyan veins
+      // (1,1) Sealed Monolith: faceted dark-obsidian basalt cleavage planes + crystalline veins
       // ------------------------------------------------------------------
       {
         const basaltBroad = tileFbm2D(u, v, 5, 401);
@@ -326,23 +371,35 @@ function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
         const mineralGrain = tileNoise2D(u, v, 96, 431);
         const fineGrain = tileNoise2D(u, v, 128, 439);
 
-        // Delicate, organic thin crystalline veins from ridged fBM (NO thick honeycomb net!)
+        // Faceted basalt cleavage planes: sharp ridged fold planes so fragment normals catch crisp light facets
+        const foldA = Math.abs(tileFbm2D(u * 1.0 + v * 0.5, v - u * 0.5, 6, 467) - 0.5) * 2.0;
+        const foldB = Math.abs(tileFbm2D(u * 1.0 - v * 0.5 + 0.31, v + u * 0.5 + 0.17, 10, 479) - 0.5) * 2.0;
+        const facetTerrace = Math.floor(clamp01(foldA * 0.62 + foldB * 0.38) * 5.0) / 5.0;
+        const facetSlope = (foldA - foldB) * 0.5;
+        // Micro-anisotropic conchoidal obsidian striations
+        const striation =
+          Math.sin(((u * 18.0 + v * 12.0) + (basaltBroad - 0.5) * 2.4) * Math.PI * 2) * 0.5 + 0.5;
+
+        // Delicate luminous crystalline veins along cleavage seams
         const veinField1 = Math.abs(tileFbm2D(u + (basaltBroad - 0.5) * 0.12, v, 4, 449) - 0.5);
         const veinField2 = Math.abs(tileFbm2D(u + 0.33, v + 0.57, 9, 461) - 0.5);
         const vein = clamp01(
-          (1.0 - smoothstep(0.004, 0.017, veinField1)) * 0.92 +
-            (1.0 - smoothstep(0.003, 0.012, veinField2)) * 0.42,
+          (1.0 - smoothstep(0.004, 0.016, veinField1)) * 0.94 +
+            (1.0 - smoothstep(0.003, 0.011, veinField2)) * 0.44,
         );
 
         const darkBase =
-          0.42 +
-          (basaltBroad - 0.5) * 0.24 +
-          (basaltMid - 0.5) * 0.18 +
-          (mineralGrain - 0.5) * 0.14 +
-          (fineGrain - 0.5) * 0.08;
-        const slateR = darkBase * 0.84;
-        const slateG = darkBase * 0.90;
-        const slateB = darkBase * 1.02;
+          0.38 +
+          (facetTerrace - 0.5) * 0.18 +
+          facetSlope * 0.14 +
+          (basaltBroad - 0.5) * 0.18 +
+          (basaltMid - 0.5) * 0.14 +
+          (striation - 0.5) * 0.08 +
+          (mineralGrain - 0.5) * 0.12 +
+          (fineGrain - 0.5) * 0.07;
+        const slateR = darkBase * 0.82;
+        const slateG = darkBase * 0.89;
+        const slateB = darkBase * 1.04;
 
         const veinCore = smoothstep(0.45, 0.95, vein);
         const veinR = 0.62 + veinCore * 0.34;
@@ -353,11 +410,13 @@ function ensureStrataAtlases(): { detail: THREE.Texture; bump: THREE.Texture } {
         const g = slateG * (1.0 - vein) + veinG * vein;
         const b = slateB * (1.0 - vein) + veinB * vein;
         const h = clamp01(
-          0.46 +
-            (basaltBroad - 0.5) * 0.30 +
-            (basaltMid - 0.5) * 0.22 +
-            (mineralGrain - 0.5) * 0.14 +
-            vein * 0.32,
+          0.44 +
+            (facetTerrace - 0.5) * 0.34 +
+            facetSlope * 0.28 +
+            (basaltMid - 0.5) * 0.18 +
+            (striation - 0.5) * 0.10 +
+            (mineralGrain - 0.5) * 0.12 +
+            vein * 0.28,
         );
 
         writePixel(tx + tileSize, ty + tileSize, r, g, b, h);
@@ -714,38 +773,28 @@ export function getMetalBrushedTexture(tintHex = '#CBD5E1'): THREE.Texture {
 }
 
 /**
- * 512×512 pure-alpha razor-sharp angular rock-fracture crack decal texture (stages 1..3).
- * Uses tapered filled polygons (thickest at impact core, tapering linearly to 0.5px needle tips)
- * with ZERO yellow/orange outlines and ZERO rounded spaghetti strokes.
- * - Stage 1: fine hairline cleavage fractures
- * - Stage 2: branching angular fracture web splitting into shard polygons
- * - Stage 3: deep dark shadow chasm fractures + fine micro-splinters ready to shatter
+ * Renders a single 512×512 rock fracture damage stage (1..4 -> 25%, 50%, 75%, 95%)
+ * into a 2D canvas context with:
+ * - Jagged charcoal-black fissure cores (`#0A0705`) tapered to razor tips
+ * - Recessed soft ambient-occlusion lip immediately hugging the fissure
+ * - Subtle chipped pale-stone bevel highlight along the upper-left edge so cracks read as carved INTO rock
+ * - Smooth organic radial perimeter fade so ZERO square quad edges can ever appear
  */
-export function getCrackDecalTexture(stage: 1 | 2 | 3): THREE.Texture {
-  const key = `crack_decal_v3_stage_${stage}`;
-  const cached = textureCache.get(key);
-  if (cached) return cached;
+function renderRockFractureTile(
+  ctx: CanvasRenderingContext2D,
+  tileSize: number,
+  stage: 1 | 2 | 3 | 4,
+): void {
+  ctx.clearRect(0, 0, tileSize, tileSize);
 
-  const size = 512;
-  const surface = createCanvas2D(size);
-  if (!surface) {
-    const fallback = createFallbackDataTexture(14, 10, 7, 220);
-    textureCache.set(key, fallback);
-    return fallback;
-  }
+  const cx = tileSize * 0.5;
+  const cy = tileSize * 0.5;
 
-  const { canvas, ctx } = surface;
-  ctx.clearRect(0, 0, size, size);
-
-  const cx = size / 2;
-  const cy = size / 2;
-
-  // Helper: renders a sharp tapered fracture polygon along polyline `pts`
-  // tapering linearly from `startHalfW` down to `0.25px` needle tip at the end.
-  const fillTaperedCrack = (
+  const fillTaperedFissure = (
     pts: readonly [number, number][],
     startHalfW: number,
     endHalfW: number,
+    bevelAlpha: number,
   ) => {
     if (pts.length < 2) return;
     const leftPts: Array<[number, number]> = [];
@@ -765,19 +814,31 @@ export function getCrackDecalTexture(stage: 1 | 2 | 3): THREE.Texture {
       rightPts.push([pts[i][0] - nx * halfW, pts[i][1] - ny * halfW]);
     }
 
-    // Subtle 1px paper-thin pale dust lip offset by (+1, +1) for recessed depth (NO yellow glow!)
+    // 1. Subtle recessed dark ambient-occlusion shadow hugging the fissure edge
     ctx.beginPath();
-    ctx.moveTo(pts[0][0] + 1, pts[0][1] + 1);
+    ctx.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo(pts[i][0] + 1, pts[i][1] + 1);
+      ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'miter';
+    ctx.strokeStyle = 'rgba(10, 7, 5, 0.24)';
+    ctx.lineWidth = Math.max(2.5, startHalfW * 2.5);
+    ctx.stroke();
+
+    // 2. Subtle chipped pale-stone bevel highlight along one edge (carved-into-rock depth, ZERO yellow)
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] - 1.4, pts[0][1] - 1.4);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0] - 1.4, pts[i][1] - 1.4);
     }
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'miter';
-    ctx.strokeStyle = 'rgba(235, 222, 200, 0.16)';
-    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = `rgba(226, 218, 206, ${bevelAlpha.toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.0, startHalfW * 0.65);
     ctx.stroke();
 
-    // Filled razor-sharp dark rock cleavage crevice
+    // 3. Tapered jagged charcoal-black fissure core (#0A0705)
     ctx.beginPath();
     ctx.moveTo(leftPts[0][0], leftPts[0][1]);
     for (let i = 1; i < leftPts.length; i++) {
@@ -789,13 +850,17 @@ export function getCrackDecalTexture(stage: 1 | 2 | 3): THREE.Texture {
       ctx.lineTo(rightPts[i][0], rightPts[i][1]);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(14, 10, 7, 0.94)';
+    ctx.fillStyle = '#0A0705';
     ctx.fill();
   };
 
-  const armCount = stage === 1 ? 5 : stage === 2 ? 6 : 7;
-  const maxReach = stage === 1 ? 148 : stage === 2 ? 204 : 232;
-  const coreHalfW = stage === 1 ? 1.8 : stage === 2 ? 2.8 : 3.9;
+  // Progressive 4-stage fracture geometry (25% / 50% / 75% / 95%)
+  const armCount = stage === 1 ? 5 : stage === 2 ? 6 : stage === 3 ? 7 : 8;
+  const maxReach = stage === 1 ? 116 : stage === 2 ? 162 : stage === 3 ? 198 : 226;
+  const coreHalfW = stage === 1 ? 1.8 : stage === 2 ? 2.7 : stage === 3 ? 3.8 : 5.2;
+  const bevelAlpha = stage === 1 ? 0.22 : stage === 2 ? 0.26 : stage === 3 ? 0.30 : 0.34;
+
+  const armMidPoints: Array<[number, number]> = [];
 
   const drawFracturePath = (
     startX: number,
@@ -806,77 +871,183 @@ export function getCrackDecalTexture(stage: 1 | 2 | 3): THREE.Texture {
     seed: number,
     depth: number,
   ) => {
-    const steps = depth === 0 ? 8 : 5;
+    const steps = depth === 0 ? 8 : depth === 1 ? 5 : 4;
     const pts: Array<[number, number]> = [[startX, startY]];
     let x = startX;
     let y = startY;
     let dir = angle;
 
     for (let s = 1; s <= steps; s++) {
-      const segLen = (length / steps) * (0.68 + hash2D(s, seed, 701) * 0.64);
-      // Sharp angular rock-cleavage kinks
-      dir += (hash2D(s, seed, 709) - 0.5) * 0.72;
+      const segLen = (length / steps) * (0.66 + hash2D(s, seed, 701) * 0.64);
+      dir += (hash2D(s, seed, 709) - 0.5) * (depth === 0 ? 0.78 : 0.88);
       x += Math.cos(dir) * segLen;
       y += Math.sin(dir) * segLen;
       pts.push([x, y]);
 
-      // Secondary angular shard forks on stages 2 & 3
-      if (depth === 0 && stage >= 2 && (s === 2 || s === 4 || (stage === 3 && s === 6))) {
+      if (depth === 0 && s === 3) {
+        armMidPoints.push([x, y]);
+      }
+
+      // Secondary angular shard forks from stage 2 upward
+      if (
+        depth === 0 &&
+        stage >= 2 &&
+        (s === 2 || s === 4 || (stage >= 3 && s === 5) || (stage === 4 && s === 6))
+      ) {
         const forkSign = hash2D(s, seed, 719) > 0.5 ? 1 : -1;
-        const forkAngle = dir + forkSign * (0.45 + hash2D(s, seed, 727) * 0.52);
+        const forkAngle = dir + forkSign * (0.44 + hash2D(s, seed, 727) * 0.56);
         const frac = 1 - s / steps;
         drawFracturePath(
           x,
           y,
           forkAngle,
-          length * (0.36 + frac * 0.22),
-          Math.max(0.9, halfW * frac * 0.75),
+          length * (0.34 + frac * 0.26),
+          Math.max(0.85, halfW * frac * 0.74),
           seed * 19 + s * 7,
           1,
         );
       }
 
-      // Tertiary micro-splinters on stage 3
-      if (depth === 1 && stage === 3 && s === 2) {
+      // Tertiary splinter fractures on stages 3 & 4
+      if (depth === 1 && stage >= 3 && (s === 2 || (stage === 4 && s === 3))) {
         const microSign = hash2D(s, seed, 743) > 0.5 ? 1 : -1;
         drawFracturePath(
           x,
           y,
-          dir + microSign * 0.62,
-          length * 0.45,
-          Math.max(0.6, halfW * 0.55),
+          dir + microSign * (0.55 + hash2D(s, seed, 751) * 0.35),
+          length * (stage === 4 ? 0.52 : 0.42),
+          Math.max(0.55, halfW * 0.54),
           seed * 23 + s,
           2,
         );
       }
     }
 
-    fillTaperedCrack(pts, halfW, 0.25);
+    fillTaperedFissure(pts, halfW, 0.22, bevelAlpha * (depth === 0 ? 1.0 : 0.78));
   };
 
   for (let i = 0; i < armCount; i++) {
-    const baseAngle = (i / armCount) * Math.PI * 2 + (hash2D(i, stage, 733) - 0.5) * 0.55;
-    const reach = maxReach * (0.70 + hash2D(i, stage, 739) * 0.30);
+    const baseAngle = (i / armCount) * Math.PI * 2 + (hash2D(i, stage, 733) - 0.5) * 0.52;
+    const reach = maxReach * (0.72 + hash2D(i, stage, 739) * 0.28);
     drawFracturePath(cx, cy, baseAngle, reach, coreHalfW, i * 37 + stage * 13, 0);
   }
 
-  // Compact jagged dark impact chip at exact center (NO hexagon ring!)
-  ctx.beginPath();
-  const chipVerts = 7;
-  const chipR = stage === 1 ? 4.5 : stage === 2 ? 7.5 : 11.0;
+  // Cross-fracture shard bridges on stages 3 & 4 (creates realistic separating rock polygons)
+  if (stage >= 3 && armMidPoints.length >= 3) {
+    const bridgeCount = stage === 3 ? 3 : armMidPoints.length;
+    for (let i = 0; i < bridgeCount; i++) {
+      const a = armMidPoints[i % armMidPoints.length];
+      const b = armMidPoints[(i + 1) % armMidPoints.length];
+      const mx = (a[0] + b[0]) * 0.5 + (hash2D(i, stage, 773) - 0.5) * 26;
+      const my = (a[1] + b[1]) * 0.5 + (hash2D(i, stage, 787) - 0.5) * 26;
+      fillTaperedFissure(
+        [a, [mx, my], b],
+        stage === 4 ? 2.4 : 1.5,
+        stage === 4 ? 1.2 : 0.7,
+        bevelAlpha * 0.85,
+      );
+    }
+  }
+
+  // Jagged dark impact pit at exact strike center + chipped pale rim highlight
+  const chipVerts = stage === 4 ? 9 : 7;
+  const chipR = stage === 1 ? 5.0 : stage === 2 ? 8.5 : stage === 3 ? 13.0 : 18.5;
+  const chipPts: Array<[number, number]> = [];
   for (let i = 0; i < chipVerts; i++) {
     const a = (i / chipVerts) * Math.PI * 2;
-    const r = chipR * (0.62 + hash2D(i, stage, 761) * 0.65);
-    const px = cx + Math.cos(a) * r;
-    const py = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+    const r = chipR * (0.60 + hash2D(i, stage, 761) * 0.65);
+    chipPts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+
+  // Subtle chipped pale-stone rim on top-left of impact crater
+  ctx.beginPath();
+  ctx.moveTo(chipPts[0][0] - 1.6, chipPts[0][1] - 1.6);
+  for (let i = 1; i < chipPts.length; i++) {
+    ctx.lineTo(chipPts[i][0] - 1.6, chipPts[i][1] - 1.6);
   }
   ctx.closePath();
-  ctx.fillStyle = 'rgba(12, 8, 5, 0.96)';
+  ctx.strokeStyle = `rgba(226, 218, 206, ${(bevelAlpha * 0.95).toFixed(3)})`;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Deep charcoal-black core cavity (#0A0705)
+  ctx.beginPath();
+  ctx.moveTo(chipPts[0][0], chipPts[0][1]);
+  for (let i = 1; i < chipPts.length; i++) {
+    ctx.lineTo(chipPts[i][0], chipPts[i][1]);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#0A0705';
   ctx.fill();
 
-  const tex = new THREE.CanvasTexture(canvas);
+  // Organic radial perimeter fade (destination-in) -> guarantees ZERO harsh square quad edges
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const fadeGrad = ctx.createRadialGradient(cx, cy, tileSize * 0.30, cx, cy, tileSize * 0.48);
+  fadeGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+  fadeGrad.addColorStop(0.68, 'rgba(255, 255, 255, 0.96)');
+  fadeGrad.addColorStop(0.88, 'rgba(255, 255, 255, 0.40)');
+  fadeGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  ctx.fillStyle = fadeGrad;
+  ctx.fillRect(0, 0, tileSize, tileSize);
+  ctx.restore();
+}
+
+/**
+ * Creates a fresh uncached 1024×1024 2×2 4-stage progressive dark rock fracture atlas
+ * (stages 25% / 50% / 75% / 95% damage) owned by the caller so it can be `.dispose()`d on unmount.
+ * - (0,0) Stage 1 (~25% damage)
+ * - (1,0) Stage 2 (~50% damage)
+ * - (0,1) Stage 3 (~75% damage)
+ * - (1,1) Stage 4 (~95% damage)
+ */
+export function createRockFractureAtlasTexture(): THREE.Texture {
+  const tileSize = 512;
+  const atlasSize = tileSize * 2;
+  const atlasSurface = createCanvas2D(atlasSize);
+  const tileSurface = createCanvas2D(tileSize);
+  if (!atlasSurface || !tileSurface) {
+    return createFallbackDataTexture(10, 7, 5, 220);
+  }
+
+  atlasSurface.ctx.clearRect(0, 0, atlasSize, atlasSize);
+  const quadrants: ReadonlyArray<{ stage: 1 | 2 | 3 | 4; ox: number; oy: number }> = [
+    { stage: 1, ox: 0, oy: 0 },
+    { stage: 2, ox: tileSize, oy: 0 },
+    { stage: 3, ox: 0, oy: tileSize },
+    { stage: 4, ox: tileSize, oy: tileSize },
+  ];
+
+  for (const q of quadrants) {
+    renderRockFractureTile(tileSurface.ctx, tileSize, q.stage);
+    atlasSurface.ctx.drawImage(tileSurface.canvas, q.ox, q.oy);
+  }
+
+  const tex = configureAtlasTexture(atlasSurface.canvas, THREE.SRGBColorSpace);
+  tex.repeat.set(0.492, 0.492);
+  tex.offset.set(0.004, 0.004);
+  return tex;
+}
+
+/**
+ * 512×512 cached single-stage rock-fracture crack decal texture (stages 1..4).
+ */
+export function getCrackDecalTexture(stage: 1 | 2 | 3 | 4): THREE.Texture {
+  const key = `crack_decal_v4_stage_${stage}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const surface = createCanvas2D(size);
+  if (!surface) {
+    const fallback = createFallbackDataTexture(10, 7, 5, 220);
+    textureCache.set(key, fallback);
+    return fallback;
+  }
+
+  renderRockFractureTile(surface.ctx, size, stage);
+
+  const tex = new THREE.CanvasTexture(surface.canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;

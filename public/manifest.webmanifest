@@ -1,0 +1,10 @@
+{
+  "name": "GeoVault — Kho Tàng Địa Tầng",
+  "short_name": "GeoVault",
+  "description": "Game khảo cổ 3D Smooth Voxel & Bảo Tàng Di Sản Việt Nam",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0B0907",
+  "theme_color": "#0B0907"
+}

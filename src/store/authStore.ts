@@ -292,6 +292,7 @@ function activateSignedInUser(user: AuthUser): void {
   gameStore.switchActiveUser(user.userId, user.displayName);
   gameStore.setHubSection('home');
   gameStore.setAppScreen('hub');
+  gameStore.setShowHubIntro(true);
 }
 
 export const useAuthStore = create<AuthStoreState>((set) => ({
@@ -519,6 +520,7 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
     gameStore.switchActiveUser(session.userId, session.displayName);
     gameStore.setHubSection('home');
     gameStore.setAppScreen('hub');
+    gameStore.setShowHubIntro(true);
     set({ user: session, error: null });
     return session;
   },

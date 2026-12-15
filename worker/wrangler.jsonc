@@ -1,8 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "geovault-api",
+  "name": "geovault",
   "main": "src/index.ts",
-  "compatibility_date": "2026-10-01",
+  "compatibility_date": "2026-04-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
   "vars": {
     "ALLOWED_ORIGIN": "*"
   },
@@ -10,7 +22,7 @@
     {
       "binding": "DB",
       "database_name": "geovault-db",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "286bad6e-e60c-43d1-be3d-40a1323ed3ce"
     }
   ],
   "durable_objects": {

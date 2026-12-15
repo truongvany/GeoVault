@@ -463,3 +463,57 @@ export interface ExpeditionSummary {
   chestsExtracted: ExpeditionChestRecord[];
   pickaxeDurabilityEndPct: number;
 }
+
+// ============================================================================
+// M14 — Interactive Historical Chronicles & 3-Act Artifact Storytelling
+// ============================================================================
+
+export interface StoryAct {
+  actNumber: 1 | 2 | 3;
+  actLabelVi: string;   // VD: "Hồi I · Khởi Nguồn"
+  headingVi: string;    // Tiêu đề giàu hình ảnh
+  sceneTimeVi: string;  // Không gian & thời điểm cụ thể của cảnh chuyện
+  bodyVi: string;       // Văn xuôi kể chuyện điện ảnh, giàu giác quan
+}
+
+export interface ArchaeologicalAnnotation {
+  labelVi: string;
+  detailVi: string;
+}
+
+export interface ArtifactStoryDef {
+  artifactId: string;
+  chapterId: ChapterId;
+  chronicleTitleVi: string;
+  /** Numeric year for strict timeline ordering (negative = BCE, positive = CE) */
+  yearSort: number;
+  yearLabelVi: string;
+  locationVi: string;
+  coordinatesVi: string;
+  /** Short evocative hook shown right when unboxing at Warehouse */
+  teaserVi: string;
+  epigraphVi: string;
+  epigraphSourceVi: string;
+  acts: readonly [StoryAct, StoryAct, StoryAct];
+  annotations: readonly ArchaeologicalAnnotation[];
+  relatedArtifactIds: readonly string[];
+  /** One-time KP reward when finishing all 3 acts of a discovered artifact */
+  storyKpReward: number;
+}
+
+export interface ChapterChronicleMilestone {
+  yearLabelVi: string;
+  eventVi: string;
+}
+
+export interface ChapterChronicleDef {
+  chapterId: ChapterId;
+  eraTitleVi: string;
+  spanLabelVi: string;
+  prologueHeadingVi: string;
+  prologueVi: string;
+  epigraphVi: string;
+  epigraphSourceVi: string;
+  themesVi: readonly string[];
+  milestones: readonly ChapterChronicleMilestone[];
+}

@@ -110,6 +110,31 @@ export interface WorldInteractable {
   artifactId?: string;
 }
 
+export type MobileQuickAction =
+  | 'interact_or_flashlight'
+  | 'tool_pickaxe'
+  | 'tool_trowel_brush'
+  | 'tool_radar'
+  | 'tool_ladder'
+  | 'tool_illuminator'
+  | 'tool_spray_paint'
+  | 'tool_bomb'
+  | 'use_battery_pack'
+  | 'cycle_tool_variant';
+
+export interface TouchInputState {
+  moveX: number; // -1..1 strafe
+  moveY: number; // -1..1 forward/back
+  sprint: boolean;
+  jump: boolean;
+  primaryHeld: boolean;
+  primaryJustPressed: boolean;
+  recallHeld: boolean;
+  lookDeltaX: number;
+  lookDeltaY: number;
+  pendingActions: MobileQuickAction[];
+}
+
 export interface CrosshairTarget {
   kind: 'none' | 'stratum' | 'chest_clay' | 'interactable';
   distance: number;
@@ -158,6 +183,7 @@ export class WorldRuntime {
 
   readonly fxQueue: DigFxEvent[];
   readonly audioQueue: AudioEvent[];
+  readonly touchInput: TouchInputState;
 
   constructor() {
     const defaultChapter = getChapter('dong_son');
@@ -188,6 +214,33 @@ export class WorldRuntime {
     this.worldEntitiesVersion = 1;
     this.fxQueue = [];
     this.audioQueue = [];
+    this.touchInput = {
+      moveX: 0,
+      moveY: 0,
+      sprint: false,
+      jump: false,
+      primaryHeld: false,
+      primaryJustPressed: false,
+      recallHeld: false,
+      lookDeltaX: 0,
+      lookDeltaY: 0,
+      pendingActions: [],
+    };
+  }
+
+  /** Clears all active touch stick / button / look deltas (called on pause, modal open, or site reset). */
+  resetTouchInput(): void {
+    const t = this.touchInput;
+    t.moveX = 0;
+    t.moveY = 0;
+    t.sprint = false;
+    t.jump = false;
+    t.primaryHeld = false;
+    t.primaryJustPressed = false;
+    t.recallHeld = false;
+    t.lookDeltaX = 0;
+    t.lookDeltaY = 0;
+    t.pendingActions.length = 0;
   }
 
   /** Alias for digAccumulator to support concise runtime access. */
@@ -216,6 +269,7 @@ export class WorldRuntime {
     this.digAccumulator = createDigAccumulator();
     this.fxQueue.length = 0;
     this.audioQueue.length = 0;
+    this.resetTouchInput();
     this.worldVersion++;
     this.worldEntitiesVersion++;
   }
@@ -241,6 +295,7 @@ export class WorldRuntime {
     this.digAccumulator = createDigAccumulator();
     this.fxQueue.length = 0;
     this.audioQueue.length = 0;
+    this.resetTouchInput();
     this.worldVersion++;
     this.worldEntitiesVersion++;
   }

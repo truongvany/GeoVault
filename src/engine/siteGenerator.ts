@@ -4,7 +4,7 @@
  */
 
 import { getChapter } from '../data/chapters';
-import { CHEST_INTEGRITY_RULES, CHEST_TIER_DROP_TABLES } from '../data/dropTables';
+import { CHEST_INTEGRITY_RULES } from '../data/dropTables';
 import { STRATUM_NUMERIC_ID } from '../data/strata';
 import type { BuriedChest, ChapterId, ChestTier, StratumId, Vec3Tuple } from '../types/game';
 import { createNoise3D, hashSeed, mulberry32, randInt } from './prng';
@@ -53,14 +53,23 @@ export function isInCampZone(pos: readonly [number, number, number], surfaceY: n
 
 /**
  * Generates a 100% deterministic, **100% Solid Uncarved Broad Mountain Island** (`64×48×64`) for `(chapterId, seed)`:
- * - Rolling grassy foothills at `surfaceY = 6` with flat South Landing Pad at `[32, 6, 58]`
- * - Broad natural mountain dome/ridge massif (`r ≈ 25.5m`, diameter `~50m`, peak `y = 26..30`) with rounded shoulders
- * - ZERO pre-carved hollow caves or cave mouths: every voxel inside the mountain starts solid (`density >= 0.5`)
- * - Natural rock outer shell (`ancient_limestone`) wrapping the mountain + 5 winding 3D **filled solid soil veins**
- *   emerging at visible outcrops on the lower slopes and progressing inward:
- *   `alluvial_sand` (outer outcrop) → `rammed_earth` (mid vein) → `ancient_limestone` (deep vein) → `sealed_monolith` (core)
- * - Exact 3-tier buried chests (`14..18` total) placed along the filled soil veins (`>= 8m` apart) with `preservation_clay` shells
- * - Initial BFS sunlight pass + all chunks flagged dirty
+ * - Guided by `procedural-gen` & `level-design` skills (M13 Geological Architecture):
+ *   - Rolling grassy foothills at `surfaceY = 6` with flat South Landing Pad at `[32, 6, 58]`
+ *   - Unbreakable Black Basalt (`bedrock`) floor at `y <= surfaceY - 3` (`y <= 3`) & outer perimeter outside mountain base
+ *   - **Outer Mountain Shell & Tunnel Casing = Level-4 Rock (`sealed_monolith`)** wrapping the entire mountain and
+ *     encasing every underground tunnel corridor so early players cannot dig sideways from random outer cliffs!
+ *   - **4 distinct Level-1 (`alluvial_sand`) soil outcrops** clearly exposed along the lower slopes (including one directly
+ *     facing South spawn) leading into a multi-level branching network of **filled solid soil tunnels** that harden
+ *     progressively inward:
+ *       Outer entry (`t < 0.34`): `alluvial_sand` (Lv.1)
+ *       Mid tunnel & junctions (`0.34 <= t < 0.68`): `rammed_earth` (Lv.2)
+ *       Deep chambers & inner cross-galleries (`t >= 0.68`): `ancient_limestone` (Lv.3)
+ *       Encasing walls & outer mountain flanks: `sealed_monolith` (Lv.4)
+ *   - 3 Chapter-distinct mountain silhouettes & tunnel architectures (`dong_son` broad highland dome, `cham_pa` stepped
+ *     sandstone terraces + spiral branches, `imperial_citadel` broad citadel plateau + structured deep cross-vaults)
+ *   - Exact 3-tier buried chests (`14..18` total, `>= 8m` apart) with `preservation_clay` shells:
+ *     `common_chest` in Lv.1–2 veins, `rare_chest` in Lv.2–3 veins, `royal_chest` in deep Lv.3 chambers + 1–2 secret
+ *     vaults encased behind Lv.4 `sealed_monolith` walls for Lv.4–5 Pickaxe / Seismic Bomb discovery!
  */
 export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite {
   const chapter = getChapter(chapterId);
@@ -83,24 +92,29 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
   const monolithId = STRATUM_NUMERIC_ID.sealed_monolith;
   const airId = STRATUM_NUMERIC_ID.air;
 
-  // Deterministic broad mountain crown & 3 rounded shoulder hills (NO skinny spiky cone)
-  const peakX = MOUNTAIN_CENTER_X + (peakRng() - 0.5) * 3.5;
-  const peakZ = MOUNTAIN_CENTER_Z + (peakRng() - 0.5) * 3.5;
-  const peakHeight = 26.5 + peakRng() * 3.2; // y = 26.5..29.7 (20.5..23.7m above groundY=6)
+  // Deterministic chapter-distinct mountain crown & 3 organic shoulder hills
+  const peakX = MOUNTAIN_CENTER_X + (peakRng() - 0.5) * 3.2;
+  const peakZ = MOUNTAIN_CENTER_Z + (peakRng() - 0.5) * 3.2;
+  const peakHeight =
+    chapterId === 'cham_pa'
+      ? 29.2 + peakRng() * 2.4
+      : chapterId === 'imperial_citadel'
+        ? 25.5 + peakRng() * 2.4
+        : 26.5 + peakRng() * 2.8;
 
   const shoulderW_X = 18.5 + (peakRng() - 0.5) * 2.5;
   const shoulderW_Z = 29.0 + (peakRng() - 0.5) * 3.0;
-  const shoulderW_H = 20.5 + peakRng() * 3.2;
+  const shoulderW_H = 20.5 + peakRng() * 3.0;
 
   const shoulderE_X = 45.5 + (peakRng() - 0.5) * 2.5;
   const shoulderE_Z = 31.0 + (peakRng() - 0.5) * 3.0;
-  const shoulderE_H = 19.5 + peakRng() * 3.2;
+  const shoulderE_H = 19.5 + peakRng() * 3.0;
 
   const shoulderN_X = 31.5 + (peakRng() - 0.5) * 3.5;
   const shoulderN_Z = 18.5 + (peakRng() - 0.5) * 2.5;
   const shoulderN_H = 19.0 + peakRng() * 3.0;
 
-  // Precompute 2D broad mountain heightfield
+  // Precompute 2D chapter-distinct mountain heightfield
   const topYGrid = new Float32Array(WORLD_W * WORLD_D);
 
   for (let z = 0; z < WORLD_D; z++) {
@@ -109,13 +123,27 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
       const foothillWave = (strataNoise.fbm(x * 0.05, 0, z * 0.05, 2) * 0.5 + 0.5) * 1.6;
       let groundY = surfaceY + foothillWave;
 
-      // Primary broad rolling mountain dome (raised-cosine bell: gentle walkable foothills, broad rounded crown)
+      // Primary broad mountain massif shaped distinctively per Chapter
       const distMain = Math.hypot(x - peakX, z - peakZ);
       if (distMain < MOUNTAIN_RADIUS) {
         const bell = 0.5 + 0.5 * Math.cos((distMain / MOUNTAIN_RADIUS) * Math.PI);
-        const broadDome = Math.pow(bell, 1.15);
         const ridgeMod = 0.88 + strataNoise.fbm(x * 0.065, 1.3, z * 0.065, 3) * 0.16;
-        const mainH = surfaceY + (peakHeight - surfaceY) * clamp(broadDome * ridgeMod, 0, 1.03);
+        let shapedProfile: number;
+        if (chapterId === 'cham_pa') {
+          // Stepped sandstone terrace silhouette (distinct tiered benches)
+          const raw = Math.pow(bell, 0.96) * ridgeMod;
+          const stepCount = 3.0;
+          const stepped = (Math.floor(raw * stepCount) + Math.pow((raw * stepCount) % 1, 1.9)) / stepCount;
+          shapedProfile = raw * 0.4 + stepped * 0.6;
+        } else if (chapterId === 'imperial_citadel') {
+          // Fortified broad citadel plateau crown (flatter elevated summit, steeper outer escarpment)
+          const raw = Math.pow(bell, 0.82) * ridgeMod;
+          shapedProfile = Math.min(0.92, raw * 1.12);
+        } else {
+          // Đông Sơn broad rolling highland dome
+          shapedProfile = Math.pow(bell, 1.15) * ridgeMod;
+        }
+        const mainH = surfaceY + (peakHeight - surfaceY) * clamp(shapedProfile, 0, 1.03);
         if (mainH > groundY) groundY = mainH;
       }
 
@@ -149,7 +177,8 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
 
   // 1. Base 100% SOLID mountain volume:
   //    - Unbreakable Black Basalt floor (y <= surfaceY - 3) & outer foothill/perimeter ring (dist > 24.5m or border <= 3)
-  //    - Natural rock exterior shell (ancient_limestone) + deep monolith core inside diggable mountain footprint
+  //    - ENTIRE outer mountain shell & inner tunnel casing = Level-4 Rock (`sealed_monolith`)!
+  //      Players cannot dig sideways through random outer cliffs; they enter via Level-1 soil outcrops & follow the veins!
   for (let z = 0; z < WORLD_D; z++) {
     const isBorderZ = z <= 3 || z >= WORLD_D - 4;
     for (let x = 0; x < WORLD_W; x++) {
@@ -182,35 +211,24 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
           world.material[idx] = airId;
         } else if (outsideMountainBase) {
           // Unbreakable black basalt foundation outside the mountain excavation footprint
-          // (top sunlit foothill still renders lush meadow grass via VoxelWorldRenderer shader)
           world.material[idx] = bedrockId;
         } else {
-          const warp =
-            strataNoise.fbm(x * 0.08, y * 0.08, z * 0.08, 3) * cfg.horizonNoiseAmplitude;
-          const distToCore = Math.hypot(
-            x - peakX,
-            (y - CORE_CENTER_Y) * 1.1,
-            z - peakZ,
-          );
-
-          if (distToCore + warp < 9.2 && y <= 20) {
-            world.material[idx] = monolithId;
-          } else {
-            // Natural mountain rock shell wrapping the entire massif
-            world.material[idx] = limestoneId;
-          }
+          // M13: Level-4 Sealed Monolith armor forms the outer mountain shell & tunnel walls
+          world.material[idx] = monolithId;
         }
       }
     }
   }
 
-  // 2. Paint 5 winding 3D FILLED SOIL VEINS (MATERIAL ONLY — density stays 100% SOLID!)
-  // Each vein starts at a visible soil outcrop on the lower mountain slope & winds into the deep core.
+  // 2. Paint multi-level branching FILLED SOIL TUNNEL VEINS (MATERIAL ONLY — density stays 100% SOLID!)
+  //    Every vein begins at a clearly visible Level-1 soil outcrop on the lower mountain slope,
+  //    progresses cleanly Lv.1 (alluvial_sand) -> Lv.2 (rammed_earth) -> Lv.3 (ancient_limestone)
+  //    in the deep chambers, while remaining completely encased by Lv.4 (`sealed_monolith`) rock!
   interface VeinNode {
     x: number;
     y: number;
     z: number;
-    t: number; // 0 = outer outcrop, 1 = deep core
+    t: number; // 0 = outer outcrop, 1 = deep inner chamber
     mat: StratumId;
   }
   const veinNodes: VeinNode[] = [];
@@ -247,49 +265,71 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
     }
   };
 
-  // 5 winding soil veins emerging at lower slope outcrops (South, SE, SW, West, East) into the heart of the mountain
-  const veinSpecs: ReadonlyArray<{
+  interface VeinSpec {
     start: Vec3Tuple;
     mid: Vec3Tuple;
     end: Vec3Tuple;
     radius: number;
-  }> = [
-    // Vein 1 (South main outcrop directly ahead of player spawn at z=50 -> deep core)
+    /** Optional forced stratum for inner cross-connectors / chambers */
+    minT?: number;
+  }
+
+  // Chapter-distinct primary soil veins (4 clear Level-1 outcrops + internal branching cross-galleries)
+  const chapterShift =
+    chapterId === 'cham_pa' ? 2.4 : chapterId === 'imperial_citadel' ? -2.2 : 0;
+
+  const veinSpecs: VeinSpec[] = [
+    // Vein 1: Main South Level-1 outcrop directly ahead of Landing Pad spawn [32, 6, 58] -> deep core
     {
-      start: [32, surfaceY + 1.5, 50],
-      mid: [31, surfaceY + 5.5, 40],
+      start: [32, surfaceY + 1.4, 50.2],
+      mid: [31 + chapterShift * 0.4, surfaceY + 4.8, 39.5],
       end: [peakX, CORE_CENTER_Y, peakZ],
-      radius: 2.6,
+      radius: 2.95,
     },
-    // Vein 2 (Southeast slope outcrop -> intersecting inner junction -> deep core)
+    // Vein 2: Southeast slope Level-1 outcrop -> mid-east gallery -> deep core
     {
-      start: [46, surfaceY + 1.8, 43],
-      mid: [40, surfaceY + 6.5, 36],
-      end: [peakX + 2.5, CORE_CENTER_Y + 1.0, peakZ + 1.5],
-      radius: 2.4,
+      start: [46.5, surfaceY + 1.6, 42.5],
+      mid: [40.5, surfaceY + 6.2 + (chapterId === 'cham_pa' ? 1.8 : 0), 34.5],
+      end: [peakX + 3.0, CORE_CENTER_Y + 0.5, peakZ + 1.5],
+      radius: 2.75,
     },
-    // Vein 3 (Southwest slope outcrop -> mid-west chamber -> deep core)
+    // Vein 3: Southwest slope Level-1 outcrop -> mid-west gallery -> lower core chamber
     {
-      start: [18, surfaceY + 1.8, 43],
-      mid: [23, surfaceY + 7.0, 35],
-      end: [peakX - 2.5, CORE_CENTER_Y - 0.5, peakZ + 1.0],
-      radius: 2.4,
+      start: [17.5, surfaceY + 1.6, 42.5],
+      mid: [23.5, surfaceY + 5.8 + (chapterId === 'imperial_citadel' ? -1.0 : 0.8), 34.5],
+      end: [peakX - 3.0, CORE_CENTER_Y - 1.2, peakZ + 1.0],
+      radius: 2.75,
     },
-    // Vein 4 (West shoulder outcrop -> upper ridge branch -> north core)
+    // Vein 4: West/North-West flank Level-1 outcrop -> upper tiered tunnel -> north inner chamber
     {
-      start: [12, surfaceY + 2.2, 28],
-      mid: [21, surfaceY + 10.5, 27],
-      end: [peakX - 1.5, CORE_CENTER_Y + 3.0, peakZ - 3.5],
-      radius: 2.3,
+      start: [12.0, surfaceY + 1.8, 27.5],
+      mid: [21.0, surfaceY + 9.2, 24.5],
+      end: [peakX - 1.0, CORE_CENTER_Y + 2.8, peakZ - 4.0],
+      radius: 2.65,
     },
-    // Vein 5 (East shoulder outcrop -> independent northeast branch -> core)
+    // Vein 5: East flank Level-1 outcrop -> northeast gallery -> deep north core
     {
-      start: [51, surfaceY + 2.2, 27],
-      mid: [42, surfaceY + 9.5, 25],
-      end: [peakX + 1.5, CORE_CENTER_Y + 2.0, peakZ - 2.5],
-      radius: 2.3,
+      start: [51.5, surfaceY + 1.8, 26.5],
+      mid: [43.0, surfaceY + 8.6, 23.0],
+      end: [peakX + 2.0, CORE_CENTER_Y + 2.2, peakZ - 4.5],
+      radius: 2.65,
+    },
+    // Internal Branch 6 (Deep Lv.3 lower treasure vault loop beneath the central massif)
+    {
+      start: [24.0, surfaceY + 3.8, 32.5],
+      mid: [32.0, surfaceY + 2.2, 24.5],
+      end: [40.0, surfaceY + 4.2, 32.0],
+      radius: 2.7,
+      minT: 0.72,
     },
   ];
+
+  // Add subtle deterministic surface outcrop flair for exterior entrances (Veins 1-5)
+  // so players standing outside see clear warm golden Lv.1 soil embedded in the dark Lv.4 mountain face
+  for (let i = 0; i < 5; i++) {
+    const [ox, oy, oz] = veinSpecs[i].start;
+    paintSolidVeinSphere(ox, oy, oz, veinSpecs[i].radius + 0.55, alluvialId);
+  }
 
   const veinSteps = 26;
   for (let vIdx = 0; vIdx < veinSpecs.length; vIdx++) {
@@ -297,34 +337,33 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
     const [ax, ay, az] = spec.start;
     const [bx, by, bz] = spec.mid;
     const [cx, cy, cz] = spec.end;
+    const minT = spec.minT ?? 0;
 
     for (let s = 0; s <= veinSteps; s++) {
-      const t = s / veinSteps;
-      const omt = 1 - t;
+      const rawT = s / veinSteps;
+      const t = minT + rawT * (1 - minT);
+      const omt = 1 - rawT;
       // Quadratic Bezier centerline + deterministic organic 3D wiggle
-      const baseX = omt * omt * ax + 2 * omt * t * bx + t * t * cx;
-      const baseY = omt * omt * ay + 2 * omt * t * by + t * t * cy;
-      const baseZ = omt * omt * az + 2 * omt * t * bz + t * t * cz;
+      const baseX = omt * omt * ax + 2 * omt * rawT * bx + rawT * rawT * cx;
+      const baseY = omt * omt * ay + 2 * omt * rawT * by + rawT * rawT * cy;
+      const baseZ = omt * omt * az + 2 * omt * rawT * bz + rawT * rawT * cz;
 
-      const wiggleAmp = Math.sin(t * Math.PI) * 2.2;
+      const wiggleAmp = Math.sin(rawT * Math.PI) * (chapterId === 'cham_pa' ? 2.5 : 1.9);
       const wx = baseX + veinNoise.sample(baseX * 0.14, vIdx * 3.1, baseZ * 0.14) * wiggleAmp;
       const wy = clamp(
-        baseY + veinNoise.sample(baseX * 0.14, baseY * 0.14, vIdx * 5.7) * wiggleAmp * 0.6,
+        baseY + veinNoise.sample(baseX * 0.14, baseY * 0.14, vIdx * 5.7) * wiggleAmp * 0.55,
         bedrockFloorMaxY + 2,
-        24,
+        23,
       );
       const wz = baseZ + veinNoise.sample(vIdx * 7.3, baseY * 0.14, baseZ * 0.14) * wiggleAmp;
 
-      const distToCore = Math.hypot(wx - peakX, (wy - CORE_CENTER_Y) * 1.1, wz - peakZ);
+      // Clean 1 -> 2 -> 3 progression along the soil-filled tunnels (all encased inside Lv.4 monolith!)
       let matId: number;
       let matName: StratumId;
-      if (distToCore < 9.0 || t >= 0.86) {
-        matId = monolithId;
-        matName = 'sealed_monolith';
-      } else if (t >= 0.68) {
+      if (t >= 0.68) {
         matId = limestoneId;
         matName = 'ancient_limestone';
-      } else if (t >= 0.30) {
+      } else if (t >= 0.34) {
         matId = rammedId;
         matName = 'rammed_earth';
       } else {
@@ -332,16 +371,18 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
         matName = 'alluvial_sand';
       }
 
-      paintSolidVeinSphere(wx, wy, wz, spec.radius, matId);
+      // Slightly swell deep Level-3 treasure chambers near tunnel ends
+      const chamberSwell = t >= 0.86 ? 0.55 : 0;
+      paintSolidVeinSphere(wx, wy, wz, spec.radius + chamberSwell, matId);
 
-      // Record interior vein points (skipping exact surface rim) as preferred chest sites
-      if (s >= 2) {
+      // Record interior vein points (skipping exact outer outcrop rim) as chest candidates
+      if (s >= 2 || minT > 0) {
         veinNodes.push({ x: Math.round(wx), y: Math.round(wy), z: Math.round(wz), t, mat: matName });
       }
     }
   }
 
-  // 3. 3-Tier Buried Chest placement ALONG the filled soil veins (royal -> rare -> common)
+  // 3. 3-Tier Buried Chest placement ALONG the filled soil veins + 1-2 secret Lv.4 Royal vaults
   const chests: BuriedChest[] = [];
   const minSpacingSq = cfg.minChestSpacingM * cfg.minChestSpacingM;
   const spawnPoint: Vec3Tuple = [PLAYER_SPAWN_XZ[0], surfaceY + 0.2, PLAYER_SPAWN_XZ[1]];
@@ -352,31 +393,19 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
     px: number,
     py: number,
     pz: number,
-    targetStratum: StratumId,
-    allowSecondary = false,
+    allowedStrata: readonly StratumId[],
   ): boolean => {
-    if (px < 8 || px > 55 || pz < 8 || pz > 53) return false;
-    // Keep chest strictly inside the diggable mountain footprint
-    if (Math.hypot(px - MOUNTAIN_CENTER_X, pz - MOUNTAIN_CENTER_Z) > DIGGABLE_MOUNTAIN_RADIUS - 1.0) {
+    if (px < 8 || px > 55 || pz < 8 || pz > 52) return false;
+    if (Math.hypot(px - MOUNTAIN_CENTER_X, pz - MOUNTAIN_CENTER_Z) > DIGGABLE_MOUNTAIN_RADIUS - 1.2) {
       return false;
     }
     const localTopY = topYGrid[pz * WORLD_W + px];
-    // Keep chest strictly above the unbreakable basalt floor (y >= surfaceY - 2, i.e. y >= 4)
-    if (py < bedrockFloorMaxY + 1 || py > localTopY - 2.0) return false;
+    if (py < bedrockFloorMaxY + 1 || py > localTopY - 2.2) return false;
 
     if (world.sampleDensity(px, py, pz) < 0.85) return false;
     const matHere = world.getStratumAt(px, py, pz);
-    if (matHere === 'bedrock') return false;
-    if (matHere !== targetStratum) {
-      const okSecondary =
-        allowSecondary &&
-        ((targetStratum === 'rammed_earth' &&
-          (matHere === 'alluvial_sand' || matHere === 'ancient_limestone')) ||
-          (targetStratum === 'ancient_limestone' && matHere === 'rammed_earth'));
-      if (!okSecondary) {
-        return false;
-      }
-    }
+    if (matHere === 'bedrock' || matHere === 'air') return false;
+    if (!allowedStrata.includes(matHere)) return false;
 
     // Pairwise separation >= minChestSpacingM (8m)
     for (let i = 0; i < chests.length; i++) {
@@ -401,26 +430,46 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
   let chestCounter = 0;
   for (const tier of CHEST_PLACEMENT_ORDER) {
     const count = cfg.chestCounts[tier];
-    const targetStratum = CHEST_TIER_DROP_TABLES[tier].targetStratum;
-
-    // Collect vein nodes matching this tier's depth/material
-    const matchingNodes = veinNodes.filter((n) => {
-      if (tier === 'royal_chest') return n.mat === 'sealed_monolith';
-      if (tier === 'rare_chest') return n.mat === 'ancient_limestone' || (n.t >= 0.55 && n.t < 0.86);
-      return n.mat === 'rammed_earth' || n.mat === 'alluvial_sand';
-    });
 
     for (let k = 0; k < count; k++) {
       let chosen: Vec3Tuple | null = null;
 
-      // Primary: sample directly along the filled soil veins with slight ±2m organic offset
+      // Royal chests: 1-2 secret vaults encased in Lv.4 `sealed_monolith` walls near deep chambers,
+      // remaining Royal chests inside deep Lv.3 `ancient_limestone` chambers!
+      const isSecretMonolithVault =
+        tier === 'royal_chest' && k < Math.min(2, Math.max(1, Math.floor(count / 2)));
+
+      const primaryStrata: readonly StratumId[] =
+        tier === 'royal_chest'
+          ? isSecretMonolithVault
+            ? ['sealed_monolith']
+            : ['ancient_limestone', 'sealed_monolith']
+          : tier === 'rare_chest'
+            ? ['ancient_limestone', 'rammed_earth']
+            : ['rammed_earth', 'alluvial_sand'];
+
+      const fallbackStrata: readonly StratumId[] =
+        tier === 'royal_chest'
+          ? ['ancient_limestone', 'sealed_monolith', 'rammed_earth']
+          : tier === 'rare_chest'
+            ? ['ancient_limestone', 'rammed_earth', 'sealed_monolith']
+            : ['alluvial_sand', 'rammed_earth', 'ancient_limestone', 'sealed_monolith'];
+
+      const matchingNodes = veinNodes.filter((n) => {
+        if (tier === 'royal_chest') return n.t >= 0.65;
+        if (tier === 'rare_chest') return n.t >= 0.42 && n.t <= 0.92;
+        return n.t <= 0.65;
+      });
+
+      // Primary: sample along veins (or 3–5m into adjacent Lv.4 rock wall for secret Royal vaults)
       if (matchingNodes.length > 0) {
-        for (let attempt = 0; attempt < 400; attempt++) {
+        const offsetSpan = isSecretMonolithVault ? 5 : 2;
+        for (let attempt = 0; attempt < 450; attempt++) {
           const node = matchingNodes[randInt(chestRng, 0, matchingNodes.length - 1)];
-          const px = node.x + randInt(chestRng, -2, 2);
-          const py = node.y + randInt(chestRng, -1, 1);
-          const pz = node.z + randInt(chestRng, -2, 2);
-          if (isValidChestPosition(px, py, pz, targetStratum, tier === 'common_chest')) {
+          const px = node.x + randInt(chestRng, -offsetSpan, offsetSpan);
+          const py = node.y + randInt(chestRng, -2, 2);
+          const pz = node.z + randInt(chestRng, -offsetSpan, offsetSpan);
+          if (isValidChestPosition(px, py, pz, primaryStrata)) {
             chosen = [px, py, pz];
             break;
           }
@@ -430,10 +479,10 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
       // Secondary: random rejection sampling inside the mountain volume
       if (!chosen) {
         for (let attempt = 0; attempt < 500; attempt++) {
-          const px = randInt(chestRng, 8, 55);
-          const py = randInt(chestRng, bedrockFloorMaxY + 1, 24);
-          const pz = randInt(chestRng, 8, 52);
-          if (isValidChestPosition(px, py, pz, targetStratum, false)) {
+          const px = randInt(chestRng, 10, 53);
+          const py = randInt(chestRng, bedrockFloorMaxY + 1, 22);
+          const pz = randInt(chestRng, 10, 50);
+          if (isValidChestPosition(px, py, pz, primaryStrata)) {
             chosen = [px, py, pz];
             break;
           }
@@ -444,15 +493,15 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
       if (!chosen) {
         const xOff = randInt(chestRng, 0, 23) * 2;
         const zOff = randInt(chestRng, 0, 23) * 2;
-        const span = 48;
+        const span = 44;
 
-        outerScan: for (const allowSecondary of [false, true]) {
-          for (let py = bedrockFloorMaxY + 1; py <= 24; py++) {
+        outerScan: for (const strataSet of [primaryStrata, fallbackStrata]) {
+          for (let py = bedrockFloorMaxY + 1; py <= 22; py++) {
             for (let dz = 0; dz < span; dz += 2) {
-              const pz = 8 + ((dz + zOff) % span);
+              const pz = 10 + ((dz + zOff) % span);
               for (let dx = 0; dx < span; dx += 2) {
-                const px = 8 + ((dx + xOff) % span);
-                if (isValidChestPosition(px, py, pz, targetStratum, allowSecondary)) {
+                const px = 10 + ((dx + xOff) % span);
+                if (isValidChestPosition(px, py, pz, strataSet)) {
                   chosen = [px, py, pz];
                   break outerScan;
                 }
@@ -464,6 +513,19 @@ export function generateSite(chapterId: ChapterId, seed: number): GeneratedSite 
 
       if (chosen) {
         const [px, py, pz] = chosen;
+        // If a common/rare chest fell back near Lv.4 casing, carve a cozy local Lv.2/Lv.3 soil pocket around it
+        if (
+          !isSecretMonolithVault &&
+          world.getStratumAt(px, py, pz) === 'sealed_monolith'
+        ) {
+          paintSolidVeinSphere(
+            px,
+            py,
+            pz,
+            2.4,
+            tier === 'common_chest' ? rammedId : limestoneId,
+          );
+        }
         world.paintSphere(px, py, pz, CHEST_INTEGRITY_RULES.clayShellRadiusM, 'preservation_clay');
 
         chests.push({

@@ -67,7 +67,6 @@ function project3D(
 
 export function MountainWireframeMap({ open, onClose }: MountainWireframeMapProps) {
   const isTestIsland = useGameStore((s) => s.isTestIsland);
-  const hintedChestId = useGameStore((s) => s.hintedChestId);
   const currentChapter = useGameStore((s) => s.currentChapter);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -306,13 +305,12 @@ export function MountainWireframeMap({ open, onClose }: MountainWireframeMapProp
         ctx.fill();
       }
 
-      // Draw Discovered / Hinted / Test Buried Chests (color-coded pins + vertical stem)
+      // Draw Discovered / Test Buried Chests ONLY (M13: zero free Lore hints)
       for (let i = 0; i < worldRuntime.buriedChests.length; i++) {
         const chest = worldRuntime.buriedChests[i];
         if (chest.extracted) continue;
-        const isHinted = hintedChestId === chest.id;
         const isVisible =
-          isTestIsland || isHinted || worldRuntime.discoveredChestIds.has(chest.id);
+          isTestIsland || worldRuntime.discoveredChestIds.has(chest.id);
         if (!isVisible) continue;
 
         const [bx, by, bz] = chest.position;
@@ -322,7 +320,7 @@ export function MountainWireframeMap({ open, onClose }: MountainWireframeMapProp
 
         const pBase = project3D(bx, by, bz, rotY, rotX, camDist, cx, cy, fov);
         const pPin = project3D(bx, surfY, bz, rotY, rotX, camDist, cx, cy, fov);
-        const pinColor = isHinted ? '#FACC15' : CHEST_TIER_DROP_TABLES[chest.tier].radarColor;
+        const pinColor = CHEST_TIER_DROP_TABLES[chest.tier].radarColor;
 
         ctx.strokeStyle = pinColor;
         ctx.lineWidth = 1.4;
@@ -330,14 +328,6 @@ export function MountainWireframeMap({ open, onClose }: MountainWireframeMapProp
         ctx.moveTo(pBase.x, pBase.y);
         ctx.lineTo(pPin.x, pPin.y);
         ctx.stroke();
-
-        if (isHinted) {
-          ctx.strokeStyle = `rgba(250, 204, 21, ${(0.35 + pulse * 0.55).toFixed(2)})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(pPin.x, pPin.y, 8 + pulse * 4, 0, Math.PI * 2);
-          ctx.stroke();
-        }
 
         ctx.fillStyle = pinColor;
         ctx.beginPath();
@@ -403,7 +393,7 @@ export function MountainWireframeMap({ open, onClose }: MountainWireframeMapProp
       canvas.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('wheel', onWheel);
     };
-  }, [open, isTestIsland, hintedChestId]);
+  }, [open, isTestIsland]);
 
   if (!open) return null;
 
@@ -411,9 +401,7 @@ export function MountainWireframeMap({ open, onClose }: MountainWireframeMapProp
   const discoveredCount = isTestIsland
     ? worldRuntime.buriedChests.filter((c) => !c.extracted).length
     : worldRuntime.buriedChests.filter(
-        (c) =>
-          !c.extracted &&
-          (c.id === hintedChestId || worldRuntime.discoveredChestIds.has(c.id)),
+        (c) => !c.extracted && worldRuntime.discoveredChestIds.has(c.id),
       ).length;
 
   const handleResetView = () => {

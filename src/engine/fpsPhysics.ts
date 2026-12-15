@@ -89,7 +89,7 @@ export function createInitialPhysicsState(
   return {
     position: [spawnPoint[0], spawnPoint[1], spawnPoint[2]],
     velocity: [0, 0, 0],
-    yaw: Math.PI, // Facing +Z toward Base Camp stations & cave entrance
+    yaw: 0, // Facing North (-Z) directly toward the Mountain Massif & South Lv.1 soil outcrop
     pitch: 0,
     grounded: false,
     onLadder: false,

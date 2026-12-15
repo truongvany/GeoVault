@@ -9,6 +9,7 @@
  */
 
 import { useMemo, useState, type MouseEvent } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
@@ -21,21 +22,24 @@ import {
   Footprints,
   HelpCircle,
   Lock,
-  Radar,
   RotateCcw,
+  ScrollText,
   Sparkles,
   XCircle,
 } from 'lucide-react';
 import { ARTIFACTS, ARTIFACTS_BY_CHAPTER } from '../data/artifacts';
 import { CHAPTERS, getChapter } from '../data/chapters';
 import { CHEST_TIER_DROP_TABLES } from '../data/dropTables';
+import { ARTIFACT_STORIES, getArtifactStory } from '../data/historicalStories';
 import { LORE_QUIZZES, LORE_QUIZZES_BY_CHAPTER } from '../data/loreQuizzes';
 import { ArtifactPreviewCanvas } from '../scene/ArtifactModels';
 import { useGameStore } from '../store/useGameStore';
 import type { ArtifactRarity, ChapterId, ChestTier, QualityGrade } from '../types/game';
 import { ArtifactEmblemSvg } from './components/ArtifactEmblemSvg';
+import { ChronicleTimelineView } from './components/ChronicleTimelineView';
+import { TAB_SPRING } from './components/HubMotionGraphics';
 
-type MuseumSubTab = 'collection' | 'lore';
+type MuseumSubTab = 'collection' | 'chronicle' | 'lore';
 type ChapterFilter = 'all' | ChapterId;
 
 interface MuseumGalleryViewProps {
@@ -45,7 +49,6 @@ interface MuseumGalleryViewProps {
 interface QuizAttemptState {
   selectedOption: number;
   kpGained: number;
-  hintedChestId: string | null;
 }
 
 const RARITY_META: Record<
@@ -201,7 +204,7 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
   const museum = useGameStore((s) => s.museum);
   const currentChapter = useGameStore((s) => s.currentChapter);
   const answeredQuizIds = useGameStore((s) => s.answeredQuizIds);
-  const hintedChestId = useGameStore((s) => s.hintedChestId);
+  const readStoryIds = useGameStore((s) => s.readStoryIds);
   const claimLoreQuizReward = useGameStore((s) => s.claimLoreQuizReward);
   const openModal = useGameStore((s) => s.openModal);
   const setAppScreen = useGameStore((s) => s.setAppScreen);
@@ -278,7 +281,6 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
         [activeQuiz.id]: {
           selectedOption: optionIdx,
           kpGained: res.kpGained,
-          hintedChestId: res.hintedChestId,
         },
       }));
     } else {
@@ -287,7 +289,6 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
         [activeQuiz.id]: {
           selectedOption: optionIdx,
           kpGained: 0,
-          hintedChestId: null,
         },
       }));
     }
@@ -307,20 +308,24 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-5 py-6 sm:px-8 sm:py-7">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-5 sm:px-8 sm:py-6">
       {/* Editorial Museum Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-heritage text-3xl font-bold tracking-tight text-[#FEF6E4] sm:text-4xl">
+          <h1 className="font-heritage text-2xl leading-[1.18] font-semibold tracking-[-0.015em] text-[#FEF6E4] sm:text-3xl">
             Bảo Tàng Của Tôi
           </h1>
           <p className="text-sm text-[#A89A89] tabular-nums">
             Đã trưng bày <strong className="text-[#FDE68A]">{totalDiscovered}/24</strong> cổ vật ·{' '}
-            <strong className="text-[#5EEAD4]">{totalGradeS} Hạng S</strong> · Đã giải{' '}
+            <strong className="text-[#5EEAD4]">{totalGradeS} Hạng S</strong> · Đã đọc{' '}
+            <strong className="text-[#F3D5A3]">
+              {readStoryIds.length}/{ARTIFACT_STORIES.length}
+            </strong>{' '}
+            truyện sử · Đã giải{' '}
             <strong className="text-[#FEF6E4]">
               {totalQuizzesAnswered}/{LORE_QUIZZES.length}
             </strong>{' '}
-            tư liệu lịch sử.
+            câu đố.
           </p>
         </div>
 
@@ -355,9 +360,40 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
             />
             <span>Bộ sưu tập ({totalDiscovered}/24)</span>
             {subTab === 'collection' && (
-              <span
+              <motion.span
+                layoutId="museumTabIndicator"
+                transition={TAB_SPRING}
                 aria-hidden="true"
                 className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D4A359]"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'chronicle'}
+            onClick={() => setSubTab('chronicle')}
+            className={`relative inline-flex items-center gap-2 pb-3 text-sm font-semibold whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:text-[#FDE68A] tabular-nums ${
+              subTab === 'chronicle'
+                ? 'text-[#FEF6E4]'
+                : 'text-[#9C8E7D] hover:text-[#EAE0D2]'
+            }`}
+          >
+            <ScrollText
+              className={`h-4 w-4 ${
+                subTab === 'chronicle' ? 'text-[#E07A48]' : 'text-[#8C7E6E]'
+              }`}
+            />
+            <span>
+              Biên Niên Sử ({readStoryIds.length}/{ARTIFACT_STORIES.length})
+            </span>
+            {subTab === 'chronicle' && (
+              <motion.span
+                layoutId="museumTabIndicator"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[2px] bg-[#E07A48]"
               />
             )}
           </button>
@@ -378,7 +414,9 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
               Thư viện &amp; Đố sử liệu ({totalQuizzesAnswered}/{LORE_QUIZZES.length})
             </span>
             {subTab === 'lore' && (
-              <span
+              <motion.span
+                layoutId="museumTabIndicator"
+                transition={TAB_SPRING}
                 aria-hidden="true"
                 className="absolute inset-x-0 bottom-0 h-[2px] bg-[#2DD4BF]"
               />
@@ -386,26 +424,16 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
           </button>
         </div>
 
-        {/* Inline Radar Hint Telemetry (Zero Pill Cage) */}
+        {/* Inline Knowledge Progress Telemetry (Zero Pill Cage) */}
         <div className="hidden items-center gap-2 pb-3 text-xs sm:flex">
-          <Radar
-            className={`h-3.5 w-3.5 shrink-0 ${
-              hintedChestId ? 'text-[#2DD4BF]' : 'text-[#8C7E6E]'
-            }`}
-          />
-          {hintedChestId ? (
-            <span className="font-medium text-[#99F6E4]">
-              Radar đang khóa 1 Rương Hiếm / Hoàng Gia
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSubTab('lore')}
-              className="text-[#A89A89] transition-colors duration-200 hover:text-[#FDE68A]"
-            >
-              Giải 1 câu sử liệu để lấy tọa độ Radar Rương Hiếm
-            </button>
-          )}
+          <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#D4A359]" />
+          <button
+            type="button"
+            onClick={() => setSubTab('lore')}
+            className="text-[#A89A89] transition-colors duration-200 hover:text-[#FDE68A]"
+          >
+            Thư viện sử liệu ({totalQuizzesAnswered}/{LORE_QUIZZES.length} câu · nhận +KP mở Chương)
+          </button>
         </div>
       </div>
 
@@ -446,20 +474,23 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
                     </span>
                   </div>
 
-                  <h2 className="font-heritage text-2xl font-bold text-[#FEF6E4] sm:text-3xl">
+                  <h2 className="font-heritage text-2xl leading-[1.22] font-semibold text-[#FEF6E4] sm:text-[26px]">
                     {featuredArtifact.nameVi}
                   </h2>
                   <p className="text-xs text-[#A89A89]">
                     {featuredArtifact.eraVi} · {featuredArtifact.materialVi}
                   </p>
                   <p className="max-w-[62ch] text-sm leading-relaxed text-[#D8CCC0]">
-                    {featuredArtifact.summaryVi}
+                    {getArtifactStory(featuredArtifact.id)?.teaserVi ?? featuredArtifact.summaryVi}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D4A359]/16 pt-3.5">
                   <span className="text-xs text-[#A89A89] tabular-nums">
-                    Khai quật {featuredEntry.discoveredCount} lần · Tiêu điểm trưng bày 3D
+                    Khai quật {featuredEntry.discoveredCount} lần ·{' '}
+                    {readStoryIds.includes(featuredArtifact.id)
+                      ? 'Đã đọc trọn 3 hồi sử liệu'
+                      : 'Có câu chuyện 3 hồi (+KP)'}
                   </span>
                   <button
                     type="button"
@@ -467,7 +498,7 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E5B567] transition-colors duration-200 hover:text-[#FDE68A]"
                   >
                     <Eye className="h-4 w-4" />
-                    <span>Xem hồ sơ đầy đủ</span>
+                    <span>Đọc câu chuyện &amp; xoay 3D</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -492,8 +523,8 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
                 onClick={() => setSubTab('lore')}
                 className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[#5EEAD4] transition-colors duration-200 hover:text-[#99F6E4]"
               >
-                <Radar className="h-4 w-4" />
-                <span>Giải đố lấy Radar Rương Hiếm</span>
+                <BookOpen className="h-4 w-4" />
+                <span>Đọc sử liệu &amp; nhận +KP</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -689,7 +720,11 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
                   <div className="flex items-center justify-between border-t border-[#D4A359]/14 pt-2.5 text-xs text-[#A89A89] tabular-nums">
                     <span className="inline-flex items-center gap-1.5 transition-colors duration-200 group-hover:text-[#FDE68A]">
                       <BookOpen className="h-3.5 w-3.5 text-[#D4A359]" />
-                      {entry ? 'Xoay 3D & sử liệu' : 'Xem gợi ý'}
+                      {entry
+                        ? readStoryIds.includes(artifact.id)
+                          ? 'Đã đọc 3 hồi · 3D'
+                          : 'Đọc truyện 3 hồi'
+                        : 'Xem gợi ý'}
                     </span>
                     {entry ? (
                       <span className="font-semibold text-[#D8CCC0]">×{entry.discoveredCount}</span>
@@ -705,7 +740,16 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
       )}
 
       {/* ==================================================================== */}
-      {/* SUB-TAB 2: THƯ VIỆN & ĐỐ SỬ LIỆU (18 CÂU ĐỐ LỊCH SỬ VIỆT NAM)       */}
+      {/* SUB-TAB 2: BIÊN NIÊN SỬ (3 THỜI ĐẠI · 24 CÂU CHUYỆN 3 HỒI)           */}
+      {/* ==================================================================== */}
+      {subTab === 'chronicle' && (
+        <ChronicleTimelineView
+          onInspectLockedArtifact={(id) => openModal('artifact_inspect', id)}
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* SUB-TAB 3: THƯ VIỆN & ĐỐ SỬ LIỆU (18 CÂU ĐỐ LỊCH SỬ VIỆT NAM)       */}
       {/* ==================================================================== */}
       {subTab === 'lore' && activeQuiz && (
         <div className="flex flex-col gap-5">
@@ -744,33 +788,13 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
               })}
             </div>
 
-            {/* Active Radar Hint Status Bar */}
-            <div className="flex items-center gap-3 text-xs sm:text-sm">
-              <Radar
-                className={`h-4 w-4 shrink-0 ${
-                  hintedChestId ? 'text-[#2DD4BF]' : 'text-[#D4A359]'
-                }`}
-              />
-              {hintedChestId ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-medium text-[#99F6E4]">
-                    Radar đã đánh dấu 1 Rương Hiếm / Hoàng Gia (bấm [Q] dưới hầm)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setAppScreen('island')}
-                    className="inline-flex items-center gap-1 font-semibold text-[#FDE68A] transition-colors duration-200 hover:text-white"
-                  >
-                    <span>Xuống hầm dò ngay</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <span className="text-[#A89A89]">
-                  Giải đúng 1 câu bất kỳ để nhận <strong className="text-[#5EEAD4]">+KP</strong> và
-                  đánh dấu Rương Hiếm trên Radar.
-                </span>
-              )}
+            {/* Lore KP Progress Strip */}
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+              <BookOpen className="h-4 w-4 shrink-0 text-[#D4A359]" />
+              <span className="text-[#A89A89]">
+                Giải đúng mỗi câu sử liệu để nhận <strong className="text-[#5EEAD4]">+KP</strong> mở
+                khóa Chương di chỉ mới (tự dò tìm Rương dưới hầm bằng Radar Nóng–Lạnh).
+              </span>
             </div>
           </div>
 
@@ -853,7 +877,7 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
                     >
                       {activeAlreadyClaimed
                         ? `Đã nhận +${activeQuiz.kpReward} KP`
-                        : `Thưởng +${activeQuiz.kpReward} KP & Gợi ý Radar`}
+                        : `Thưởng +${activeQuiz.kpReward} KP sử học`}
                     </span>
                   </div>
 
@@ -935,11 +959,7 @@ export function MuseumGalleryView({ onBack: _onBack }: MuseumGalleryViewProps) {
                         ? 'Giải thích sử liệu (đã hoàn thành trước đó):'
                         : activeIsCorrect
                           ? activeAttempt && activeAttempt.kpGained > 0
-                            ? `Chính xác! Nhận +${activeAttempt.kpGained} KP${
-                                activeAttempt.hintedChestId
-                                  ? ' · Đã đánh dấu 1 Rương Hiếm / Hoàng Gia trên Radar.'
-                                  : '.'
-                              }`
+                            ? `Chính xác! Nhận +${activeAttempt.kpGained} KP tri thức sử học.`
                             : 'Chính xác! Câu này đã nhận KP trước đó.'
                           : 'Chưa chính xác — không bị trừ điểm, bạn có thể thử lại hoặc đọc câu tiếp theo.'}
                     </p>

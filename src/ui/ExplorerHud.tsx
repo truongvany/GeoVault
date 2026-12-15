@@ -4,7 +4,6 @@ import {
   BatteryCharging,
   BookOpen,
   Coins,
-  Compass,
   Flame,
   Flashlight,
   FlaskConical,
@@ -37,10 +36,12 @@ import { STRATA } from '../data/strata';
 import { soundSynth } from '../audio/soundSynth';
 import { useSettingsStore } from '../store/settingsStore';
 import { useGameStore } from '../store/useGameStore';
-import { worldRuntime } from '../store/worldRuntime';
+import { worldRuntime, type MobileQuickAction } from '../store/worldRuntime';
 import type { ActiveToolId, SpraySymbol } from '../types/game';
+import { useMobileLandscapeState } from '../utils/mobileOrientation';
 import { MountainWireframeMap } from './MountainWireframeMap';
 import { ChestExtractedCelebration } from './components/ChestExtractedCelebration';
+import { MobileTouchControls } from './components/MobileTouchControls';
 import { PauseSettingsModal } from './components/PauseSettingsModal';
 
 const SPRAY_SYMBOL_GLYPH: Record<SpraySymbol, string> = {
@@ -64,49 +65,78 @@ function requestCanvasPointerLock(): void {
   }
 }
 
-const TopResourceBar = memo(function TopResourceBar() {
+const TopResourceBar = memo(function TopResourceBar({ compact }: { compact?: boolean }) {
   const rf = useGameStore((s) => s.rf);
   const kp = useGameStore((s) => s.kp);
   const chestCount = useGameStore((s) => s.chestBag.length);
   const backpackLevel = useGameStore((s) => s.equipment.backpackLevel);
+  const pickaxeLevel = useGameStore((s) => s.equipment.pickaxeLevel);
+  const pickaxeDurability = useGameStore((s) => s.equipment.pickaxeDurability);
+  const flashlightBattery = useGameStore((s) => s.equipment.flashlightBattery);
   const museumCount = useGameStore((s) => Object.keys(s.museum).length);
 
   const maxSlots = getBackpackTier(backpackLevel).chestSlots;
   const bagFull = chestCount >= maxSlots;
+  const durPct = Math.round(
+    (pickaxeDurability / getPickaxeTier(pickaxeLevel).maxDurability) * 100,
+  );
+  const batPct = Math.round(flashlightBattery);
 
   return (
-    <div className="pointer-events-none flex shrink-0 flex-col gap-1.5 rounded-xl border border-amber-500/25 bg-slate-950/75 px-3.5 py-2.5 text-slate-100 shadow-lg backdrop-blur-md">
-      <div className="flex items-center gap-4 text-sm font-semibold">
-        <span className="flex items-center gap-1.5 text-amber-300">
-          <Coins className="h-4 w-4 text-amber-400" />
-          {rf.toLocaleString('vi-VN')} <span className="text-xs text-amber-200/80">RF</span>
+    <div
+      className={`pointer-events-none flex shrink-0 flex-col rounded-xl border border-[#D4A359]/28 bg-[#0D0A08]/84 text-[#F2E9DE] shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md ${
+        compact ? 'gap-1 px-2.5 py-1.5' : 'gap-1.5 px-3.5 py-2.5'
+      }`}
+    >
+      <div
+        className={`flex items-center font-semibold tabular-nums ${
+          compact ? 'gap-2.5 text-xs' : 'gap-4 text-sm'
+        }`}
+      >
+        <span className="flex items-center gap-1 text-[#F5B951]">
+          <Coins className={compact ? 'h-3.5 w-3.5 text-[#D4A359]' : 'h-4 w-4 text-[#D4A359]'} />
+          {rf.toLocaleString('vi-VN')} <span className="text-[10px] text-[#C8B28E]">RF</span>
         </span>
-        <span className="flex items-center gap-1.5 text-sky-300">
-          <BookOpen className="h-4 w-4 text-sky-400" />
-          {kp.toLocaleString('vi-VN')} <span className="text-xs text-sky-200/80">KP</span>
+        <span className="flex items-center gap-1 text-[#5EEAD4]">
+          <BookOpen className={compact ? 'h-3.5 w-3.5 text-[#2DD4BF]' : 'h-4 w-4 text-[#2DD4BF]'} />
+          {kp.toLocaleString('vi-VN')} <span className="text-[10px] text-[#89C9BF]">KP</span>
         </span>
-        <span className="flex items-center gap-1 text-xs text-emerald-300">
-          <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+        <span className="flex items-center gap-1 text-[11px] text-[#E5D5C0]">
+          <Sparkles className="h-3 w-3 text-[#D4A359]" />
           {museumCount}/24
         </span>
       </div>
-      <div className="flex items-center gap-2 text-xs">
-        <Backpack className={`h-3.5 w-3.5 ${bagFull ? 'text-amber-400' : 'text-slate-300'}`} />
-        <span className={bagFull ? 'font-semibold text-amber-300' : 'text-slate-300'}>
-          Rương: {chestCount}/{maxSlots}
+      <div className="flex items-center gap-2 text-[11px] tabular-nums">
+        <Backpack className={`h-3 w-3 ${bagFull ? 'text-[#F59E0B]' : 'text-[#A89A89]'}`} />
+        <span className={bagFull ? 'font-semibold text-[#FDE68A]' : 'text-[#C8B9A6]'}>
+          {chestCount}/{maxSlots}
         </span>
-        <div className="flex items-center gap-1">
-          {Array.from({ length: maxSlots }).map((_, idx) => (
-            <span
-              key={idx}
-              className={`h-2 w-2 rounded-full ${
-                idx < chestCount
-                  ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.9)]'
-                  : 'bg-slate-600'
-              }`}
-            />
-          ))}
-        </div>
+        {compact ? (
+          <>
+            <span className="text-[#5C5044]">·</span>
+            <span className="flex items-center gap-1 text-[#E5C99C]">
+              <Pickaxe className="h-3 w-3 text-[#D4A359]" />
+              {durPct}%
+            </span>
+            <span className="flex items-center gap-1 text-[#99F6E4]">
+              <Flashlight className="h-3 w-3 text-[#2DD4BF]" />
+              {batPct}%
+            </span>
+          </>
+        ) : (
+          <div className="flex items-center gap-1">
+            {Array.from({ length: maxSlots }).map((_, idx) => (
+              <span
+                key={idx}
+                className={`h-2 w-2 rounded-full ${
+                  idx < chestCount
+                    ? 'bg-[#F59E0B] shadow-[0_0_6px_rgba(245,158,11,0.85)]'
+                    : 'bg-[#2A231C]'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -164,10 +194,12 @@ const SiteInfoBar = memo(function SiteInfoBar({
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border border-slate-700/60 bg-slate-950/75 px-3.5 py-2 text-right text-slate-100 shadow-lg backdrop-blur-md">
+    <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border border-[#D4A359]/25 bg-[#0D0A08]/84 px-3.5 py-2 text-right text-[#F2E9DE] shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md">
       <div className="pointer-events-none">
-        <div className="text-xs font-semibold text-amber-200">{chapter.shortNameVi}</div>
-        <div className="text-[11px] text-slate-300">
+        <div className="font-heritage text-sm leading-tight font-semibold text-[#FDE68A]">
+          {chapter.shortNameVi}
+        </div>
+        <div className="text-[11px] text-[#B5A694] tabular-nums">
           {depthM <= 1 ? 'Trại Căn Cứ (Bề mặt)' : `Độ sâu: -${depthM}m`}
         </div>
       </div>
@@ -175,7 +207,7 @@ const SiteInfoBar = memo(function SiteInfoBar({
         type="button"
         onClick={onOpenMountainMap}
         title="Mở Bản Đồ Địa Hình Núi 3D"
-        className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-teal-400/45 bg-teal-950/70 px-2.5 py-1.5 text-[11px] font-bold text-teal-200 transition hover:border-teal-300 hover:bg-teal-900/70 hover:text-white"
+        className="btn-press pointer-events-auto flex items-center gap-1.5 rounded-lg border border-[#2DD4BF]/40 bg-[#0F2420]/85 px-2.5 py-1.5 text-[11px] font-semibold text-[#99F6E4] hover:border-[#5EEAD4] hover:bg-[#14302B] hover:text-white"
       >
         <MapIcon className="h-3.5 w-3.5" />
         <span>Bản Đồ Núi 3D</span>
@@ -184,10 +216,10 @@ const SiteInfoBar = memo(function SiteInfoBar({
         type="button"
         onClick={() => openModal('coop_lobby')}
         title="Mở Phòng Co-op 2–4 Người & Cloud Save"
-        className={`pointer-events-auto flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+        className={`btn-press pointer-events-auto flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
           coopStatus === 'connected'
-            ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-            : 'border-sky-400/40 bg-slate-800/90 text-sky-200 hover:border-sky-400 hover:text-sky-100'
+            ? 'border-[#2DD4BF]/55 bg-[#122D27]/90 text-[#CCFBF1] hover:bg-[#163830]'
+            : 'border-[#E5D5C0]/16 bg-[#17130F]/90 text-[#D8CCC0] hover:border-[#D4A359]/50 hover:text-[#FDE68A]'
         }`}
       >
         <Users className="h-3.5 w-3.5" />
@@ -203,7 +235,7 @@ const SiteInfoBar = memo(function SiteInfoBar({
         onClick={handleToggleMute}
         title={effectiveMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
         aria-label={effectiveMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-        className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/90 text-slate-200 transition hover:border-amber-400/70 hover:text-amber-300"
+        className="btn-press pointer-events-auto flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5D5C0]/16 bg-[#17130F]/90 text-[#D8CCC0] hover:border-[#D4A359]/60 hover:text-[#FDE68A]"
       >
         {effectiveMuted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4" />}
       </button>
@@ -212,7 +244,7 @@ const SiteInfoBar = memo(function SiteInfoBar({
         onClick={handleOpenPause}
         title="Mở Menu Tạm Dừng & Cài Đặt (ESC)"
         aria-label="Mở Menu Tạm Dừng và Cài Đặt"
-        className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-lg border border-amber-400/40 bg-stone-950/90 text-amber-200 transition hover:border-amber-400 hover:bg-stone-900"
+        className="btn-press pointer-events-auto flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4A359]/40 bg-[#1B140C]/90 text-[#FDE68A] hover:border-[#FDE68A]/75 hover:bg-[#261C11]"
       >
         <Settings className="h-4 w-4" />
       </button>
@@ -290,12 +322,31 @@ const RadarCompassWidget = memo(function RadarCompassWidget() {
   if (!lastRadarScan) return null;
 
   const nearest = lastRadarScan.nearestPing;
-  const activeBars = nearest ? Math.max(1, Math.ceil(nearest.normalizedProximity * 5)) : 0;
+  const prox = nearest?.normalizedProximity ?? 0;
+  const activeBars = nearest ? Math.max(1, Math.ceil(prox * 5)) : 0;
   const tierInfo = nearest?.tier ? CHEST_TIER_DROP_TABLES[nearest.tier] : null;
+  const thermalLabel =
+    !nearest
+      ? 'Yên tĩnh'
+      : prox >= 0.78
+        ? 'Rất nóng!'
+        : prox >= 0.52
+          ? 'Nóng'
+          : prox >= 0.25
+            ? 'Ấm dần'
+            : 'Yếu (Xa)';
+  const barTone =
+    prox >= 0.78
+      ? 'bg-yellow-300'
+      : prox >= 0.52
+        ? 'bg-amber-400'
+        : prox >= 0.25
+          ? 'bg-cyan-300'
+          : 'bg-cyan-500';
 
   return (
-    <div className="pointer-events-none flex items-center gap-3 rounded-xl border border-cyan-500/35 bg-slate-950/75 px-3.5 py-1.5 text-xs text-cyan-100 shadow-lg backdrop-blur-md">
-      <Radar className="h-4 w-4 text-cyan-400" />
+    <div className="pointer-events-none flex items-center gap-3 rounded-xl border border-[#2DD4BF]/35 bg-[#0D0A08]/84 px-3.5 py-1.5 text-xs text-[#CCFBF1] shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md">
+      <Radar className="h-4 w-4 text-[#2DD4BF]" />
       {nearest ? (
         <>
           <div className="flex items-end gap-0.5" aria-label="Cường độ tín hiệu Radar">
@@ -304,26 +355,26 @@ const RadarCompassWidget = memo(function RadarCompassWidget() {
                 key={bar}
                 style={{ height: `${6 + bar * 2.5}px` }}
                 className={`w-1 rounded-sm ${
-                  bar <= activeBars ? 'bg-cyan-400' : 'bg-slate-700'
+                  bar <= activeBars ? barTone : 'bg-slate-700'
                 }`}
               />
             ))}
           </div>
-          {nearest.relativeAngleRad !== null && (
-            <span className="flex items-center gap-1 font-semibold text-cyan-200">
-              <Compass
-                className="h-4 w-4 text-amber-300"
-                style={{ transform: `rotate(${(nearest.relativeAngleRad * 180) / Math.PI}deg)` }}
-              />
-              {nearest.verticalHint === 'above'
-                ? '↑ Trên'
-                : nearest.verticalHint === 'below'
-                  ? '↓ Dưới'
-                  : '• Ngang'}
-            </span>
-          )}
+          <span
+            className={`font-semibold ${
+              prox >= 0.78
+                ? 'text-yellow-300'
+                : prox >= 0.52
+                  ? 'text-amber-300'
+                  : 'text-cyan-200'
+            }`}
+          >
+            {thermalLabel}
+          </span>
           {nearest.distanceM !== null && (
-            <span className="font-mono font-bold text-white">{nearest.distanceM.toFixed(1)}m</span>
+            <span className="font-mono font-bold text-white tabular-nums">
+              ~{nearest.distanceM.toFixed(1)}m
+            </span>
           )}
           {tierInfo && (
             <span
@@ -333,18 +384,15 @@ const RadarCompassWidget = memo(function RadarCompassWidget() {
               {tierInfo.nameVi}
             </span>
           )}
-          {nearest.isHinted && (
-            <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300">
-              Gợi ý Tư Liệu
+          {radarLevel >= 2 && (
+            <span className="text-[11px] text-slate-400 tabular-nums">
+              ({lastRadarScan.pings.length} tín hiệu · Lv.{radarLevel})
             </span>
           )}
-          <span className="text-[11px] text-slate-400">
-            ({lastRadarScan.pings.length} tín hiệu · Lv.{radarLevel})
-          </span>
         </>
       ) : (
         <span className="text-slate-400">
-          Radar Lv.{radarLevel} ({lastRadarScan.scanRadiusM}m): Không có Rương trong tầm quét
+          Radar Lv.{radarLevel} ({lastRadarScan.scanRadiusM}m): Chưa bắt được tín hiệu
         </span>
       )}
     </div>
@@ -571,31 +619,22 @@ const FloatingDropToast = memo(function FloatingDropToast() {
   );
 });
 
-interface RadarScopeBlip {
-  id: string;
-  svgX: number;
-  svgY: number;
-  color: string;
-  isHinted: boolean;
-  isNearest: boolean;
-  verticalHint: 'above' | 'level' | 'below' | null;
-}
-
 const RADAR_SCOPE_RECENT_MS = 4000;
 const RADAR_SCOPE_CENTER = 68;
-const RADAR_SCOPE_RADIUS = 56;
+const RADAR_SCOPE_RADIUS = 54;
 
+/**
+ * M13 — Pure Hot-Cold GPR Signal Pulse Meter (ZERO target blips, ZERO directional hints).
+ * Pulses concentric waves faster and warmer as the player moves closer to any buried chest;
+ * players walk left/right/forward and listen to pip tempo to deduce the dig spot themselves!
+ */
 const RadarScopeWidget = memo(function RadarScopeWidget() {
   const activeTool = useGameStore((s) => s.activeTool);
   const lastRadarScan = useGameStore((s) => s.lastRadarScan);
   const radarLevel = useGameStore((s) => s.equipment.radarLevel);
 
   const [recentVisible, setRecentVisible] = useState(false);
-  const [scopeState, setScopeState] = useState<{
-    blips: RadarScopeBlip[];
-    nearestDistM: number | null;
-    sweepDeg: number;
-  }>({ blips: [], nearestDistM: null, sweepDeg: 0 });
+  const [pulsePhase, setPulsePhase] = useState(0);
 
   useEffect(() => {
     if (!lastRadarScan) {
@@ -608,121 +647,72 @@ const RadarScopeWidget = memo(function RadarScopeWidget() {
   }, [lastRadarScan]);
 
   const isVisible = activeTool === 'radar' || recentVisible;
+  const nearest = lastRadarScan?.nearestPing ?? null;
+  const prox = nearest?.normalizedProximity ?? 0;
 
   useEffect(() => {
     if (!isVisible) return;
-
-    const updateBlips = () => {
-      const scan = useGameStore.getState().lastRadarScan;
-      const scanRadiusM = scan?.scanRadiusM ?? getRadarTier(radarLevel).scanRadiusM;
-      const phys = worldRuntime.playerPhysics;
-      const px = phys.position[0];
-      const pz = phys.position[2];
-      const sinYaw = Math.sin(phys.yaw);
-      const cosYaw = Math.cos(phys.yaw);
-      const fwdX = -sinYaw;
-      const fwdZ = -cosYaw;
-      const rightX = cosYaw;
-      const rightZ = -sinYaw;
-
-      const pings = scan?.pings ?? [];
-      const chests = worldRuntime.buriedChests;
-      const blips: RadarScopeBlip[] = [];
-      let nearestDistM: number | null = null;
-
-      for (let i = 0; i < pings.length; i++) {
-        const ping = pings[i];
-        const chest = chests.find((c) => c.id === ping.chestId && !c.extracted);
-        const pos = ping.worldPosition ?? chest?.position ?? null;
-        if (!pos) continue;
-
-        const dx = pos[0] - px;
-        const dy = pos[1] - phys.position[1];
-        const dz = pos[2] - pz;
-        const dist3d = Math.hypot(dx, dy, dz);
-        if (nearestDistM === null || dist3d < nearestDistM) {
-          nearestDistM = dist3d;
-        }
-
-        const fwdDot = dx * fwdX + dz * fwdZ;
-        const rightDot = dx * rightX + dz * rightZ;
-
-        let nx = rightDot / Math.max(1, scanRadiusM);
-        let ny = fwdDot / Math.max(1, scanRadiusM);
-        const normLen = Math.hypot(nx, ny);
-        if (normLen > 0.92) {
-          nx = (nx / normLen) * 0.92;
-          ny = (ny / normLen) * 0.92;
-        }
-
-        const color = ping.isHinted
-          ? '#FACC15'
-          : ping.tier
-            ? CHEST_TIER_DROP_TABLES[ping.tier].radarColor
-            : '#22D3EE';
-
-        blips.push({
-          id: ping.chestId,
-          svgX: RADAR_SCOPE_CENTER + nx * RADAR_SCOPE_RADIUS,
-          svgY: RADAR_SCOPE_CENTER - ny * RADAR_SCOPE_RADIUS,
-          color,
-          isHinted: ping.isHinted,
-          isNearest: i === 0,
-          verticalHint: ping.verticalHint,
-        });
-      }
-
-      const sweepDeg = ((performance.now() * 0.16) % 360);
-      setScopeState({ blips, nearestDistM, sweepDeg });
-    };
-
-    updateBlips();
-    const id = window.setInterval(updateBlips, 80);
+    const speed = 0.00055 * (1 + prox * 1.9);
+    const id = window.setInterval(() => {
+      setPulsePhase((performance.now() * speed) % 1);
+    }, 60);
     return () => window.clearInterval(id);
-  }, [isVisible, radarLevel]);
+  }, [isVisible, prox]);
 
   if (!isVisible) return null;
 
   const scanRadiusM = lastRadarScan?.scanRadiusM ?? getRadarTier(radarLevel).scanRadiusM;
+  const tierInfo = nearest?.tier ? CHEST_TIER_DROP_TABLES[nearest.tier] : null;
+  const signalColor = tierInfo
+    ? tierInfo.radarColor
+    : prox >= 0.78
+      ? '#FDE047'
+      : prox >= 0.52
+        ? '#F59E0B'
+        : '#22D3EE';
+  const thermalLabel =
+    !nearest
+      ? 'Yên tĩnh'
+      : prox >= 0.78
+        ? 'Rất nóng!'
+        : prox >= 0.52
+          ? 'Nóng'
+          : prox >= 0.25
+            ? 'Ấm dần'
+            : 'Yếu (Xa)';
+  const activeBars = nearest ? Math.max(1, Math.ceil(prox * 5)) : 0;
+  const pingCount = lastRadarScan?.pings.length ?? 0;
 
   return (
-    <div className="pointer-events-none flex flex-col items-center gap-1.5 rounded-2xl border border-cyan-400/45 bg-slate-950/82 p-2.5 shadow-[0_0_24px_rgba(34,211,238,0.22)] backdrop-blur-md">
-      <div className="flex w-full items-center justify-between px-1 text-[10px] font-bold tracking-wide text-cyan-200">
+    <div className="pointer-events-none flex w-[158px] flex-col items-center gap-1.5 rounded-2xl border border-[#D4A359]/28 bg-[#0D0A08]/86 p-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.62)] backdrop-blur-md">
+      <div className="flex w-full items-center justify-between px-1 text-[10px] font-bold tracking-wide text-[#E5D5C0]">
         <span className="flex items-center gap-1">
-          <Radar className="h-3 w-3 text-cyan-400" />
-          GPR 360° Lv.{radarLevel}
+          <Radar className="h-3 w-3" style={{ color: signalColor }} />
+          GPR Lv.{radarLevel}
         </span>
-        <span className="font-mono text-cyan-300">{scanRadiusM}m</span>
+        <span className="font-mono text-[#5EEAD4]">{scanRadiusM}m</span>
       </div>
 
-      <div className="relative h-[136px] w-[136px]">
-        {/* Rotating radar sweep beam */}
-        <div
-          className="absolute inset-2 rounded-full opacity-55"
-          style={{
-            transform: `rotate(${scopeState.sweepDeg}deg)`,
-            background:
-              'conic-gradient(from 0deg, rgba(34,211,238,0.42) 0deg, rgba(34,211,238,0.06) 52deg, transparent 78deg, transparent 360deg)',
-          }}
-        />
-
-        <svg viewBox="0 0 136 136" className="relative h-full w-full" aria-label="Bản đồ Radar 360 độ">
-          {/* Outer bezel & background */}
+      <div className="relative h-[112px] w-[112px]">
+        <svg viewBox="0 0 136 136" className="relative h-full w-full" aria-label="Cảm biến Radar Nóng–Lạnh">
+          {/* Outer bezel */}
           <circle
             cx={RADAR_SCOPE_CENTER}
             cy={RADAR_SCOPE_CENTER}
             r={RADAR_SCOPE_RADIUS}
-            fill="rgba(6, 20, 32, 0.72)"
-            stroke="rgba(34, 211, 238, 0.55)"
+            fill="rgba(6, 20, 32, 0.78)"
+            stroke={signalColor}
+            strokeOpacity={nearest ? 0.6 : 0.32}
             strokeWidth="1.5"
           />
-          {/* Concentric range rings */}
+          {/* Static concentric scale guides */}
           <circle
             cx={RADAR_SCOPE_CENTER}
             cy={RADAR_SCOPE_CENTER}
             r={RADAR_SCOPE_RADIUS * 0.66}
             fill="none"
-            stroke="rgba(34, 211, 238, 0.24)"
+            stroke={signalColor}
+            strokeOpacity="0.18"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -731,77 +721,66 @@ const RadarScopeWidget = memo(function RadarScopeWidget() {
             cy={RADAR_SCOPE_CENTER}
             r={RADAR_SCOPE_RADIUS * 0.33}
             fill="none"
-            stroke="rgba(34, 211, 238, 0.24)"
+            stroke={signalColor}
+            strokeOpacity="0.22"
             strokeWidth="1"
             strokeDasharray="2 3"
           />
-          {/* Crosshair axes */}
-          <line
-            x1={RADAR_SCOPE_CENTER}
-            y1={RADAR_SCOPE_CENTER - RADAR_SCOPE_RADIUS}
-            x2={RADAR_SCOPE_CENTER}
-            y2={RADAR_SCOPE_CENTER + RADAR_SCOPE_RADIUS}
-            stroke="rgba(34, 211, 238, 0.18)"
-            strokeWidth="1"
-          />
-          <line
-            x1={RADAR_SCOPE_CENTER - RADAR_SCOPE_RADIUS}
-            y1={RADAR_SCOPE_CENTER}
-            x2={RADAR_SCOPE_CENTER + RADAR_SCOPE_RADIUS}
-            y2={RADAR_SCOPE_CENTER}
-            stroke="rgba(34, 211, 238, 0.18)"
-            strokeWidth="1"
-          />
-          {/* Forward heading cone */}
-          <path
-            d={`M ${RADAR_SCOPE_CENTER} ${RADAR_SCOPE_CENTER} L ${RADAR_SCOPE_CENTER - 16} ${RADAR_SCOPE_CENTER - RADAR_SCOPE_RADIUS + 4} A ${RADAR_SCOPE_RADIUS} ${RADAR_SCOPE_RADIUS} 0 0 1 ${RADAR_SCOPE_CENTER + 16} ${RADAR_SCOPE_CENTER - RADAR_SCOPE_RADIUS + 4} Z`}
-            fill="rgba(56, 189, 248, 0.09)"
-          />
-          {/* Forward tick at 12 o'clock */}
-          <polygon
-            points={`${RADAR_SCOPE_CENTER},8 ${RADAR_SCOPE_CENTER - 4},14 ${RADAR_SCOPE_CENTER + 4},14`}
-            fill="#38BDF8"
-          />
-
-          {/* Detected chest blips rotated by player yaw */}
-          {scopeState.blips.map((blip) => (
-            <g key={blip.id}>
-              {(blip.isHinted || blip.isNearest) && (
-                <circle
-                  cx={blip.svgX}
-                  cy={blip.svgY}
-                  r={blip.isHinted ? 8.5 : 6.5}
-                  fill="none"
-                  stroke={blip.color}
-                  strokeWidth={blip.isHinted ? 1.8 : 1.1}
-                  opacity={0.78}
-                  className={blip.isHinted ? 'animate-pulse' : undefined}
-                />
-              )}
+          {/* Expanding Hot-Cold sonar rings (ZERO plotted coordinates) */}
+          {[0, 0.5].map((offset) => {
+            const p = (pulsePhase + offset) % 1;
+            const r = 6 + p * (RADAR_SCOPE_RADIUS - 8);
+            const op = (1 - p) * (nearest ? 0.72 : 0.25);
+            return (
               <circle
-                cx={blip.svgX}
-                cy={blip.svgY}
-                r={blip.isHinted ? 4.4 : blip.isNearest ? 4.0 : 3.2}
-                fill={blip.color}
-                stroke="#020617"
-                strokeWidth="1"
+                key={offset}
+                cx={RADAR_SCOPE_CENTER}
+                cy={RADAR_SCOPE_CENTER}
+                r={r}
+                fill="none"
+                stroke={signalColor}
+                strokeWidth={nearest ? 2.2 : 1.2}
+                strokeOpacity={op}
               />
-            </g>
-          ))}
-
-          {/* Player center marker */}
-          <circle cx={RADAR_SCOPE_CENTER} cy={RADAR_SCOPE_CENTER} r="3" fill="#F8FAFC" />
+            );
+          })}
+          {/* Center pulse core */}
+          <circle
+            cx={RADAR_SCOPE_CENTER}
+            cy={RADAR_SCOPE_CENTER}
+            r={nearest ? 4 + prox * 5 : 3}
+            fill={signalColor}
+            fillOpacity={nearest ? 0.85 : 0.45}
+          />
         </svg>
       </div>
 
-      {/* Nearest distance readout */}
+      {/* Signal intensity bars + thermal readout */}
       <div className="flex w-full items-center justify-between px-1 text-[11px]">
-        <span className="text-slate-400">
-          {scopeState.blips.length > 0 ? `${scopeState.blips.length} mục tiêu` : 'Đang quét...'}
+        <div className="flex items-end gap-0.5">
+          {[1, 2, 3, 4, 5].map((bar) => (
+            <span
+              key={bar}
+              style={{
+                height: `${5 + bar * 2.2}px`,
+                backgroundColor: bar <= activeBars ? signalColor : 'rgba(51,65,85,0.85)',
+              }}
+              className="w-1.5 rounded-sm"
+            />
+          ))}
+        </div>
+        <span className="font-semibold" style={{ color: nearest ? signalColor : '#94A3B8' }}>
+          {nearest?.distanceM !== null && nearest?.distanceM !== undefined
+            ? `~${nearest.distanceM.toFixed(1)}m`
+            : thermalLabel}
         </span>
-        <span className="font-mono font-bold text-cyan-200">
-          {scopeState.nearestDistM !== null ? `${scopeState.nearestDistM.toFixed(1)}m` : '--'}
-        </span>
+      </div>
+
+      <div className="flex w-full items-center justify-between px-1 text-[10px] text-slate-400">
+        <span>{tierInfo ? tierInfo.nameVi : thermalLabel}</span>
+        {radarLevel >= 2 && (
+          <span className="tabular-nums">{pingCount > 0 ? `${pingCount} sóng` : '0 sóng'}</span>
+        )}
       </div>
     </div>
   );
@@ -823,34 +802,34 @@ const ToolVitalsPanel = memo(function ToolVitalsPanel() {
   const isBatLow = batPct < FLASHLIGHT_LOW_BATTERY_THRESHOLD;
 
   return (
-    <div className="pointer-events-none flex w-64 flex-col gap-2 rounded-xl border border-slate-700/60 bg-slate-950/75 px-3.5 py-2.5 text-xs text-slate-100 shadow-lg backdrop-blur-md">
+    <div className="pointer-events-none flex w-64 flex-col gap-2 rounded-xl border border-[#D4A359]/26 bg-[#0D0A08]/84 px-3.5 py-2.5 text-xs text-[#F2E9DE] shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md">
       {/* Pickaxe Durability */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 font-semibold text-slate-200">
-            <Pickaxe className="h-3.5 w-3.5 text-amber-400" />
+          <span className="flex items-center gap-1.5 font-semibold text-[#EAE0D2]">
+            <Pickaxe className="h-3.5 w-3.5 text-[#D4A359]" />
             Cuốc Lv.{pickaxeLevel}
           </span>
           <span
-            className={`font-mono font-bold ${
+            className={`font-mono font-bold tabular-nums ${
               isBroken
                 ? 'animate-pulse text-rose-400'
                 : isDurLow
-                  ? 'text-amber-300'
-                  : 'text-slate-200'
+                  ? 'text-[#FDE68A]'
+                  : 'text-[#EAE0D2]'
             }`}
           >
             {Math.ceil(pickaxeDurability)}/{pickaxeTier.maxDurability} ({durPct}%)
           </span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#241E18]">
           <div
-            className={`h-full transition-all duration-150 ${
+            className={`h-full transition-[width] duration-150 ease-out ${
               isBroken
                 ? 'bg-rose-500'
                 : isDurLow
-                  ? 'bg-amber-400'
-                  : 'bg-emerald-400'
+                  ? 'bg-[#F59E0B]'
+                  : 'bg-[#D4A359]'
             }`}
             style={{ width: `${Math.max(0, Math.min(100, durPct))}%` }}
           />
@@ -860,28 +839,28 @@ const ToolVitalsPanel = memo(function ToolVitalsPanel() {
       {/* Flashlight Battery */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 font-semibold text-slate-200">
+          <span className="flex items-center gap-1.5 font-semibold text-[#EAE0D2]">
             <Flashlight
-              className={`h-3.5 w-3.5 ${flashlightOn ? 'text-yellow-300' : 'text-slate-500'}`}
+              className={`h-3.5 w-3.5 ${flashlightOn ? 'text-[#FDE68A]' : 'text-[#786A5B]'}`}
             />
             Đèn Pin {flashlightOn ? '(BẬT)' : '(TẮT)'}
           </span>
           <span
-            className={`font-mono font-bold ${
-              isBatLow ? 'animate-pulse text-amber-300' : 'text-slate-200'
+            className={`font-mono font-bold tabular-nums ${
+              isBatLow ? 'animate-pulse text-[#FDE68A]' : 'text-[#EAE0D2]'
             }`}
           >
             {batPct}%
           </span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#241E18]">
           <div
-            className={`h-full transition-all duration-150 ${
+            className={`h-full transition-[width] duration-150 ease-out ${
               batPct <= 0
                 ? 'bg-rose-500'
                 : isBatLow
-                  ? 'bg-amber-400'
-                  : 'bg-sky-400'
+                  ? 'bg-[#F59E0B]'
+                  : 'bg-[#2DD4BF]'
             }`}
             style={{ width: `${Math.max(0, Math.min(100, batPct))}%` }}
           />
@@ -904,35 +883,63 @@ interface HotbarSlotProps {
   active?: boolean;
   badge?: string;
   dimmed?: boolean;
+  compact?: boolean;
   icon: React.ReactNode;
+  onSelect?: () => void;
 }
 
-function HotbarSlot({ hotkey, label, active, badge, dimmed, icon }: HotbarSlotProps) {
+function HotbarSlot({
+  hotkey,
+  label,
+  active,
+  badge,
+  dimmed,
+  compact,
+  icon,
+  onSelect,
+}: HotbarSlotProps) {
   return (
-    <div
-      className={`relative flex min-w-[60px] flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-[11px] transition ${
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        if (!onSelect) return;
+        e.stopPropagation();
+        soundSynth.unlockAudio();
+        onSelect();
+      }}
+      className={`pointer-events-auto relative flex shrink-0 flex-col items-center justify-center rounded-lg border transition-[border-color,background-color,color,box-shadow] duration-150 active:scale-95 ${
+        compact ? 'min-w-[44px] px-1.5 py-1 text-[9.5px]' : 'min-w-[60px] px-2 py-1.5 text-[11px]'
+      } ${
         active
-          ? 'border-amber-400 bg-amber-500/20 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+          ? 'border-[#D4A359]/85 bg-[#261B0E]/92 text-[#FEF6E4] shadow-[0_0_16px_rgba(212,163,89,0.28)]'
           : dimmed
-            ? 'border-slate-800 bg-slate-950/60 text-slate-500'
-            : 'border-slate-700/70 bg-slate-950/75 text-slate-200'
+            ? 'border-[#E5D5C0]/8 bg-[#0E0B09]/70 text-[#6F6254]'
+            : 'border-[#E5D5C0]/14 bg-[#14100C]/85 text-[#D8CCC0]'
       }`}
     >
-      <span className="absolute left-1 top-0.5 font-mono text-[10px] font-bold text-amber-300">
-        {hotkey}
-      </span>
+      {!compact && (
+        <span className="absolute left-1 top-0.5 font-mono text-[10px] font-bold text-[#D4A359]">
+          {hotkey}
+        </span>
+      )}
       {badge !== undefined && (
-        <span className="absolute right-1 top-0.5 rounded bg-slate-800/95 px-1 font-mono text-[10px] font-semibold text-slate-200">
+        <span className="absolute right-0.5 top-0.5 rounded bg-[#221A13] px-1 font-mono text-[9px] font-semibold text-[#E5D5C0] tabular-nums">
           {badge}
         </span>
       )}
-      <div className="mt-2">{icon}</div>
+      <div className={compact ? 'mt-1' : 'mt-2'}>{icon}</div>
       <span className="mt-0.5 truncate font-medium">{label}</span>
-    </div>
+      {active && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-[#F59E0B]"
+        />
+      )}
+    </button>
   );
 }
 
-const HotbarPanel = memo(function HotbarPanel() {
+const HotbarPanel = memo(function HotbarPanel({ compact }: { compact?: boolean }) {
   const activeTool = useGameStore((s) => s.activeTool);
   const pickaxeLevel = useGameStore((s) => s.equipment.pickaxeLevel);
   const flashlightOn = useGameStore((s) => s.equipment.flashlightOn);
@@ -951,11 +958,14 @@ const HotbarPanel = memo(function HotbarPanel() {
   const activeBombCount = bombVariant === 'bomb_seismic' ? bombSeismic : bombStandard;
 
   const isTool = (t: ActiveToolId) => activeTool === t;
+  const dispatchTouch = (action: MobileQuickAction) => {
+    worldRuntime.touchInput.pendingActions.push(action);
+  };
 
   return (
-    <div className="pointer-events-none flex flex-col items-center gap-1.5">
+    <div className="pointer-events-none flex flex-col items-center gap-1">
       {/* Contextual sub-mode pill for Spray Paint or Bomb */}
-      {activeTool === 'spray_paint' && (
+      {!compact && activeTool === 'spray_paint' && (
         <div className="flex items-center gap-2 rounded-full border border-slate-600/80 bg-slate-950/85 px-3 py-1 text-xs text-slate-100 shadow-md backdrop-blur-md">
           <span
             className="h-3 w-3 rounded-full border border-white/50"
@@ -968,7 +978,7 @@ const HotbarPanel = memo(function HotbarPanel() {
         </div>
       )}
 
-      {activeTool === 'bomb' && (
+      {!compact && activeTool === 'bomb' && (
         <div className="flex items-center gap-2 rounded-full border border-slate-600/80 bg-slate-950/85 px-3 py-1 text-xs text-slate-100 shadow-md backdrop-blur-md">
           <Flame
             className={`h-3.5 w-3.5 ${
@@ -986,78 +996,105 @@ const HotbarPanel = memo(function HotbarPanel() {
         </div>
       )}
 
-      {/* 10 Hotbar Slots strictly aligned with spec.md §1.2 */}
-      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-slate-700/60 bg-slate-950/70 p-1.5 shadow-xl backdrop-blur-md">
+      {/* Tappable Hotbar Slots strictly aligned with spec.md §1.2 */}
+      <div
+        className={`pointer-events-auto flex items-center rounded-xl border border-[#D4A359]/25 bg-[#0D0A08]/84 shadow-[0_14px_38px_rgba(0,0,0,0.65)] backdrop-blur-md ${
+          compact
+            ? 'max-w-[calc(100vw-285px)] flex-nowrap gap-1 overflow-x-auto p-1'
+            : 'flex-wrap justify-center gap-1.5 p-1.5'
+        }`}
+      >
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_pickaxe.label}
           label="Cuốc"
           badge={`Lv${pickaxeLevel}`}
           active={isTool('pickaxe')}
-          icon={<Pickaxe className="h-4 w-4" />}
+          icon={<Pickaxe className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_pickaxe')}
         />
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_trowel_brush.label}
-          label="Bay-Chổi"
+          label={compact ? 'Chổi' : 'Bay-Chổi'}
           active={isTool('trowel_brush')}
-          icon={<Paintbrush className="h-4 w-4" />}
+          icon={<Paintbrush className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_trowel_brush')}
         />
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_radar.label}
           label="Radar"
           active={isTool('radar')}
-          icon={<Radar className="h-4 w-4" />}
+          icon={<Radar className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_radar')}
         />
+        {!compact && (
+          <HotbarSlot
+            hotkey={KEYBINDING_BY_ACTION.flashlight_or_interact.label}
+            label="Đèn Pin"
+            badge={flashlightOn ? 'ON' : 'OFF'}
+            active={flashlightOn}
+            icon={<Flashlight className="h-4 w-4" />}
+            onSelect={() => dispatchTouch('interact_or_flashlight')}
+          />
+        )}
         <HotbarSlot
-          hotkey={KEYBINDING_BY_ACTION.flashlight_or_interact.label}
-          label="Đèn Pin"
-          badge={flashlightOn ? 'ON' : 'OFF'}
-          active={flashlightOn}
-          icon={<Flashlight className="h-4 w-4" />}
-        />
-        <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_ladder.label}
           label="Thang"
           badge={String(ladder)}
           active={isTool('ladder')}
           dimmed={ladder <= 0}
-          icon={<Wrench className="h-4 w-4" />}
+          icon={<Wrench className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_ladder')}
         />
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_illuminator.label}
-          label="Đèn Cắm"
+          label={compact ? 'Cắm' : 'Đèn Cắm'}
           badge={String(illuminator)}
           active={isTool('illuminator')}
           dimmed={illuminator <= 0}
-          icon={<Sparkles className="h-4 w-4" />}
+          icon={<Sparkles className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_illuminator')}
         />
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_spray_paint.label}
           label="Sơn"
           badge={String(sprayCharges)}
           active={isTool('spray_paint')}
           dimmed={sprayCharges <= 0}
-          icon={<SprayCan className="h-4 w-4" />}
+          icon={<SprayCan className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_spray_paint')}
         />
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.tool_bomb.label}
           label={bombVariant === 'bomb_seismic' ? 'Địa Chấn' : 'Bom'}
           badge={String(activeBombCount)}
           active={isTool('bomb')}
           dimmed={activeBombCount <= 0}
-          icon={<Flame className="h-4 w-4" />}
+          icon={<Flame className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('tool_bomb')}
         />
         <HotbarSlot
+          compact={compact}
           hotkey={KEYBINDING_BY_ACTION.use_battery_pack.label}
           label="Pin"
           badge={String(batteryPack)}
           dimmed={batteryPack <= 0}
-          icon={<BatteryCharging className="h-4 w-4" />}
+          icon={<BatteryCharging className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />}
+          onSelect={() => dispatchTouch('use_battery_pack')}
         />
-        <HotbarSlot
-          hotkey={KEYBINDING_BY_ACTION.emergency_retreat.label}
-          label="Về Trại"
-          icon={<Home className="h-4 w-4" />}
-        />
+        {!compact && (
+          <HotbarSlot
+            hotkey={KEYBINDING_BY_ACTION.emergency_retreat.label}
+            label="Về Trại"
+            icon={<Home className="h-4 w-4" />}
+          />
+        )}
       </div>
     </div>
   );
@@ -1136,6 +1173,7 @@ const PauseOverlay = memo(function PauseOverlay({
  */
 export function ExplorerHud() {
   const [mountainMapOpen, setMountainMapOpen] = useState(false);
+  const { isTouchMobile } = useMobileLandscapeState();
   const setUiMode = useGameStore((s) => s.setUiMode);
 
   const handleOpenMountainMap = () => {
@@ -1161,11 +1199,15 @@ export function ExplorerHud() {
     <>
       <div className="pointer-events-none fixed inset-0 z-20 h-dvh w-screen overflow-hidden select-none">
         {/* Top Bar — Top-Left resources, center banners, Top-Right flush to viewport right edge */}
-        <div className="pointer-events-none fixed inset-x-0 top-0 flex w-full items-start justify-between gap-3 p-4">
+        <div
+          className={`pointer-events-none fixed inset-x-0 top-0 flex w-full items-start justify-between gap-2 ${
+            isTouchMobile ? 'safe-area-hud' : 'p-4'
+          }`}
+        >
           <div className="shrink-0">
-            <TopResourceBar />
+            <TopResourceBar compact={isTouchMobile} />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
             <SandboxTestBanner />
             <BufferWarningBanner />
             <RadarCompassWidget />
@@ -1182,22 +1224,35 @@ export function ExplorerHud() {
         <ChestExtractedCelebration />
 
         {/* Right Floating Drop Toast */}
-        <div className="fixed right-4 top-28 flex flex-col items-end gap-2">
+        <div
+          className={`fixed flex flex-col items-end gap-2 ${
+            isTouchMobile ? 'right-3 top-16' : 'right-4 top-28'
+          }`}
+        >
           <FloatingDropToast />
         </div>
 
-        {/* Bottom Bar */}
-        <div className="fixed bottom-4 left-4 right-4 flex items-end justify-between gap-4">
-          <div className="flex flex-col items-start gap-2.5">
-            <RadarScopeWidget />
-            <ToolVitalsPanel />
-          </div>
+        {/* Bottom Bar (on touch mobile, hides bulky left panel so Left Joystick sits cleanly) */}
+        <div
+          className={`fixed flex items-end justify-between gap-3 ${
+            isTouchMobile ? 'bottom-2 left-2 right-2 justify-center' : 'bottom-4 left-4 right-4'
+          }`}
+        >
+          {!isTouchMobile && (
+            <div className="flex flex-col items-start gap-2.5">
+              <RadarScopeWidget />
+              <ToolVitalsPanel />
+            </div>
+          )}
           <div className="mx-auto">
-            <HotbarPanel />
+            <HotbarPanel compact={isTouchMobile} />
           </div>
-          <div className="hidden w-64 xl:block" aria-hidden="true" />
+          {!isTouchMobile && <div className="hidden w-64 xl:block" aria-hidden="true" />}
         </div>
       </div>
+
+      {/* Ergonomic Dual-Thumb Mobile Touch Controls (auto-mounts only on touch devices) */}
+      <MobileTouchControls mode="island" />
 
       {/* Pause Overlay (top-level stacking context z-50, cleanly hidden when 3D Mountain Map opens) */}
       <PauseOverlay suppressed={mountainMapOpen} onOpenMountainMap={handleOpenMountainMap} />

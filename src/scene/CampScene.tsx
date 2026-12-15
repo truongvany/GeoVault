@@ -3,13 +3,21 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getChapter } from '../data/chapters';
 import { voxelIndex } from '../engine/voxelWorld';
+import { useSettingsStore, type ViewDistanceMode } from '../store/settingsStore';
 import { useGameStore } from '../store/useGameStore';
 import { worldRuntime, type WorldInteractable } from '../store/worldRuntime';
+import { CHAPTER_ATMOSPHERE, VIEW_DISTANCE_FOG_RANGE } from './SkyDome';
 
 // Module-level scratch colors for zero-GC atmosphere interpolation in useFrame.
 const SURFACE_SKY_COLOR = new THREE.Color();
 const CAVE_FOG_COLOR = new THREE.Color();
 const BLENDED_BG_COLOR = new THREE.Color();
+
+const ISLAND_CAVE_FOG: Readonly<Record<ViewDistanceMode, readonly [number, number]>> = {
+  near: [4, 26],
+  medium: [5, 32],
+  far: [6, 38],
+};
 
 interface TestCaveSignSpec {
   id: string;
@@ -171,6 +179,9 @@ export function CampScene() {
   const currentChapter = useGameStore((s) => s.currentChapter);
   const currentSiteSeed = useGameStore((s) => s.currentSiteSeed);
   const isTestIsland = useGameStore((s) => s.isTestIsland);
+  const viewDistance = useSettingsStore((s) => s.viewDistance);
+  const shadowQuality = useSettingsStore((s) => s.shadowQuality);
+  const shadowsOn = shadowQuality !== 'off';
 
   const chapter = getChapter(currentChapter);
   // Read live runtime coordinates so both Mountain Island foothills (y=6) and Test Island (y=43) align cleanly
@@ -186,15 +197,21 @@ export function CampScene() {
   const hubCrystalRef = useRef<THREE.Mesh | null>(null);
   const hubRingRef = useRef<THREE.Mesh | null>(null);
   const fogBlendRef = useRef<number>(0);
+  const viewDistanceRef = useRef<ViewDistanceMode>(viewDistance);
 
-  // Sync palette colors whenever chapter changes (soft daylight horizon haze outdoors).
   useEffect(() => {
-    SURFACE_SKY_COLOR.set('#CBE4F9');
+    viewDistanceRef.current = viewDistance;
+  }, [viewDistance]);
+
+  // Sync palette colors whenever chapter changes (matches SkyDome & IslandWater horizon haze).
+  useEffect(() => {
+    const atmosphere = CHAPTER_ATMOSPHERE[currentChapter] ?? CHAPTER_ATMOSPHERE.dong_son;
+    SURFACE_SKY_COLOR.set(atmosphere.horizonColor);
     CAVE_FOG_COLOR.set(chapter.palette.fogColor);
     if (scene.background instanceof THREE.Color) {
       scene.background.copy(SURFACE_SKY_COLOR);
     }
-  }, [chapter.palette.fogColor, scene]);
+  }, [currentChapter, chapter.palette.fogColor, scene]);
 
   // Register Return-to-Hub Beacon interactable.
   useEffect(() => {
@@ -240,10 +257,13 @@ export function CampScene() {
 
     BLENDED_BG_COLOR.copy(SURFACE_SKY_COLOR).lerp(CAVE_FOG_COLOR, blend);
 
+    const [surfaceNear, surfaceFar] = VIEW_DISTANCE_FOG_RANGE[viewDistanceRef.current];
+    const [caveNear, caveFar] = ISLAND_CAVE_FOG[viewDistanceRef.current];
+
     if (scene.fog instanceof THREE.Fog) {
       scene.fog.color.copy(BLENDED_BG_COLOR);
-      scene.fog.near = 58 - blend * 52;
-      scene.fog.far = 132 - blend * 96;
+      scene.fog.near = surfaceNear + (caveNear - surfaceNear) * blend;
+      scene.fog.far = surfaceFar + (caveFar - surfaceFar) * blend;
     } else if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(BLENDED_BG_COLOR);
       scene.fog.density = 0.004 + blend * 0.038;
@@ -270,7 +290,7 @@ export function CampScene() {
       {/* =================================================================== */}
       <group position={[isTestIsland ? 32 : campCenter[0], campY, isTestIsland ? 32 : campCenter[2]]}>
         {/* Circular stone landing slab */}
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={shadowsOn}>
           <circleGeometry args={[3.4, 24]} />
           <meshStandardMaterial color={isTestIsland ? '#334155' : '#57534E'} roughness={0.92} />
         </mesh>
@@ -290,7 +310,7 @@ export function CampScene() {
           const pz = Math.sin(angle) * 3.15;
           return (
             <group key={`pad_bollard_${idx}`} position={[px, 0, pz]}>
-              <mesh position={[0, 0.28, 0]}>
+              <mesh position={[0, 0.28, 0]} castShadow={shadowsOn} receiveShadow={shadowsOn}>
                 <cylinderGeometry args={[0.09, 0.12, 0.56, 8]} />
                 <meshStandardMaterial color="#44403C" metalness={0.4} roughness={0.7} />
               </mesh>
@@ -312,11 +332,11 @@ export function CampScene() {
       {/* 2. RETURN-TO-HUB BEACON (interactable kind='return_hub')            */}
       {/* =================================================================== */}
       <group position={[beaconX, campY, beaconZ]}>
-        <mesh position={[0, 0.16, 0]}>
+        <mesh position={[0, 0.16, 0]} castShadow={shadowsOn} receiveShadow={shadowsOn}>
           <cylinderGeometry args={[0.92, 1.08, 0.32, 8]} />
           <meshStandardMaterial color="#44403C" roughness={0.86} />
         </mesh>
-        <mesh position={[0, 0.85, 0]}>
+        <mesh position={[0, 0.85, 0]} castShadow={shadowsOn} receiveShadow={shadowsOn}>
           <cylinderGeometry args={[0.32, 0.42, 1.1, 8]} />
           <meshStandardMaterial color="#57534E" roughness={0.82} />
         </mesh>

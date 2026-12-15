@@ -1,7 +1,7 @@
 /**
- * AuthModal.tsx — On-Demand Glassmorphic Login / Register Modal for the Landing Page.
- * Opens smoothly on top of the current scroll position when clicking "Đăng nhập" or "Đăng ký".
- * Supports Escape key and backdrop click dismissal cleanly.
+ * T20+ — AuthModal.tsx
+ * Chamfered Obsidian Split-Panel AAA Game Portal Modal for Login & Registration.
+ * Opens smoothly on top of the Landing Page with Escape / backdrop dismissal.
  */
 
 import { useEffect } from 'react';
@@ -39,21 +39,22 @@ export function AuthModal({ open, initialTab, onClose }: AuthModalProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22, ease: 'easeOut' }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#050403]/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040302]/84 p-4 backdrop-blur-md"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            initial={{ opacity: 0, scale: 0.95, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[420px]"
+            className="relative w-full max-w-[780px]"
           >
+            {/* Integrated Top-Right Carved Obsidian Close Button */}
             <button
               type="button"
               onClick={onClose}
               aria-label="Đóng cửa sổ đăng nhập"
-              className="absolute -top-3 -right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/35 bg-[#120E0B] text-stone-300 shadow-lg transition hover:border-amber-400 hover:bg-stone-900 hover:text-amber-100"
+              className="btn-press absolute top-3.5 right-3.5 z-30 inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#D4A359]/30 bg-[#14100B]/92 text-[#C8B9A6] shadow-md transition hover:border-[#F5C563] hover:text-[#FEF6E4]"
             >
               <X className="h-4 w-4" />
             </button>

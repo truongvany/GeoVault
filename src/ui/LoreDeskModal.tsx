@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Compass,
   HelpCircle,
-  Radar,
   RotateCcw,
   Sparkles,
   X,
@@ -28,7 +27,6 @@ export function LoreDeskModal() {
   const appScreen = useGameStore((s) => s.appScreen);
   const currentChapter = useGameStore((s) => s.currentChapter);
   const completedQuizIds = useGameStore((s) => s.answeredQuizIds);
-  const hintedChestId = useGameStore((s) => s.hintedChestId);
   const claimLoreQuizReward = useGameStore((s) => s.claimLoreQuizReward);
   const closeModal = useGameStore((s) => s.closeModal);
 
@@ -37,7 +35,6 @@ export function LoreDeskModal() {
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [lastReward, setLastReward] = useState<{
     kpGained: number;
-    hintedChestId: string | null;
   } | null>(null);
 
   // Initialize to currentChapter's first unanswered quiz ONLY when opening the modal
@@ -92,7 +89,7 @@ export function LoreDeskModal() {
     setSelectedOption(idx);
     if (idx === quiz.correctIndex) {
       const res = claimLoreQuizReward(quiz.id, idx);
-      setLastReward({ kpGained: res.kpGained, hintedChestId: res.hintedChestId });
+      setLastReward({ kpGained: res.kpGained });
     }
   };
 
@@ -137,7 +134,7 @@ export function LoreDeskModal() {
               <strong className="text-[#5EEAD4]">
                 {totalSolved}/{LORE_QUIZZES.length}
               </strong>{' '}
-              tư liệu (tùy chọn nhận +KP &amp; tọa độ Radar)
+              tư liệu (nhận +KP mở khóa Chương Di chỉ)
             </p>
           </div>
 
@@ -180,17 +177,11 @@ export function LoreDeskModal() {
 
         {/* Body */}
         <div className="flex-1 divide-y divide-[#D4A359]/14 overflow-y-auto px-6 py-5">
-          {/* Radar Hint Status Line */}
+          {/* Knowledge Reward Info Line */}
           <div className="flex items-start gap-2.5 pb-4 text-xs">
-            <Radar
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                hintedChestId ? 'text-[#2DD4BF]' : 'text-[#D4A359]'
-              }`}
-            />
-            <span className={hintedChestId ? 'text-[#99F6E4]' : 'text-[#B5A694]'}>
-              {hintedChestId
-                ? 'Đã đánh dấu 1 Rương Hiếm / Hoàng Gia trên Radar cho khu khai quật hiện tại. Bấm [Q] dưới hầm để dò theo tín hiệu.'
-                : 'Trả lời đúng 1 câu đố nhanh để nhận Điểm Tri Thức (+KP) và đánh dấu 1 Rương Hiếm / Hoàng Gia trên Radar.'}
+            <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#D4A359]" />
+            <span className="text-[#B5A694]">
+              Trả lời đúng từng câu đố lịch sử để tích lũy <strong className="text-[#5EEAD4]">Điểm Tri Thức (+KP)</strong> mở khóa các Chương Di chỉ tiếp theo.
             </span>
           </div>
 
@@ -275,9 +266,8 @@ export function LoreDeskModal() {
                       <span>
                         Chính xác!
                         {lastReward && lastReward.kpGained > 0
-                          ? ` Nhận +${lastReward.kpGained} KP`
+                          ? ` Nhận +${lastReward.kpGained} KP tri thức sử học.`
                           : ' (Câu này đã nhận KP trước đó)'}
-                        {lastReward?.hintedChestId ? ' · Đã đánh dấu Rương Hiếm trên Radar!' : ''}
                       </span>
                     </>
                   ) : (

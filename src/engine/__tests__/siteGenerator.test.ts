@@ -196,4 +196,48 @@ describe('T1.5 — Procedural Site Generator (siteGenerator.ts)', () => {
       expect(Math.hypot(cx - 32, cz - 30)).toBeLessThanOrEqual(24.5);
     }
   });
+
+  it('M13: armors outer mountain slopes & tunnel casing in Level-4 sealed_monolith while exposing Level-1 soil outcrops leading into Lv.1->2->3 veins', () => {
+    const site = generateSite('dong_son', 1001);
+
+    // 1. Upper outer mountain slopes (away from the 4 lower Lv.1 outcrops) are sealed_monolith (Lv.4)
+    let monolithSurfaceSamples = 0;
+    const heightmap = computeSurfaceHeightmap(site.world, 64);
+    for (let z = 12; z <= 48; z += 4) {
+      for (let x = 12; x <= 52; x += 4) {
+        const topY = Math.floor(heightmap[z * WORLD_W + x]) - 1;
+        if (topY >= 14) {
+          const mat = site.world.material[voxelIndex(x, topY, z)];
+          if (mat === STRATUM_NUMERIC_ID.sealed_monolith) {
+            monolithSurfaceSamples++;
+          }
+        }
+      }
+    }
+    expect(monolithSurfaceSamples).toBeGreaterThan(25);
+
+    // 2. Main South lower outcrop directly ahead of spawn is Level-1 alluvial_sand
+    let foundLv1Outcrop = false;
+    for (let z = 48; z <= 52; z++) {
+      for (let y = 6; y <= 9; y++) {
+        if (site.world.material[voxelIndex(32, y, z)] === STRATUM_NUMERIC_ID.alluvial_sand) {
+          foundLv1Outcrop = true;
+        }
+      }
+    }
+    expect(foundLv1Outcrop).toBe(true);
+
+    // 3. Distinct mountain heightmaps across all 3 Chapters for the same seed
+    const hmDongSon = computeSurfaceHeightmap(site.world, 16);
+    const hmChamPa = computeSurfaceHeightmap(generateSite('cham_pa', 1001).world, 16);
+    const hmImperial = computeSurfaceHeightmap(generateSite('imperial_citadel', 1001).world, 16);
+    let diffCham = 0;
+    let diffImp = 0;
+    for (let i = 0; i < hmDongSon.length; i++) {
+      diffCham += Math.abs(hmDongSon[i] - hmChamPa[i]);
+      diffImp += Math.abs(hmDongSon[i] - hmImperial[i]);
+    }
+    expect(diffCham).toBeGreaterThan(20);
+    expect(diffImp).toBeGreaterThan(20);
+  });
 });

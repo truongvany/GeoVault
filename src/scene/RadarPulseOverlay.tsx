@@ -1,10 +1,11 @@
 /**
- * T6.4 — 3D Expanding Radar Wave Rings & Detected Chest X-Ray Beacons.
+ * M13 — Pure Hot-Cold 3D Expanding Radar Sonar Wave Rings (ZERO X-Ray Chest Beacons).
  *
  * Guardrails:
  * - STRICTLY ZERO `THREE.PointLight`s (uses additive `MeshBasicMaterial` + Selective Bloom).
- * - Zero per-frame allocations (pre-allocated ring & marker pools).
- * - Cleanly `.dispose()` every manually created `BufferGeometry` and `Material` on unmount.
+ * - ZERO 3D X-ray wallhack diamonds or chest coordinate markers — players deduce location
+ *   by walking and listening to Hot-Cold signal strength & pip tempo!
+ * - Zero per-frame allocations; cleanly `.dispose()`s every Geometry & Material on unmount.
  */
 
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -18,10 +19,11 @@ import { worldRuntime } from '../store/worldRuntime';
 const WAVE_RING_COUNT = 3;
 const WAVE_CYCLE_SEC = 2.1;
 const PULSE_VISIBLE_SEC = 3.2;
-const MAX_CHEST_MARKERS = 16;
 
-const DEFAULT_CYAN = new THREE.Color('#22D3EE');
-const HINT_GOLD = new THREE.Color('#FACC15');
+const COLD_CYAN = new THREE.Color('#22D3EE');
+const WARM_AMBER = new THREE.Color('#F59E0B');
+const HOT_GOLD = new THREE.Color('#FDE047');
+const SCRATCH_COLOR = new THREE.Color();
 
 export function RadarPulseOverlay(): React.JSX.Element {
   const activeTool = useGameStore((s) => s.activeTool);
@@ -31,14 +33,11 @@ export function RadarPulseOverlay(): React.JSX.Element {
   const rootGroupRef = useRef<THREE.Group | null>(null);
   const waveRingRefs = useRef<(THREE.Mesh | null)[]>([]);
   const boundaryRingRef = useRef<THREE.Mesh | null>(null);
-  const markerGroupRefs = useRef<(THREE.Group | null)[]>([]);
-  const markerRingRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const markerCoreRefs = useRef<(THREE.Mesh | null)[]>([]);
 
   const pulseRemainingRef = useRef<number>(0);
   const waveTimeRef = useRef<number>(0);
 
-  // Trigger a visible pulse window whenever a new scan arrives
+  // Trigger a visible sonar pulse window whenever a new scan arrives
   useEffect(() => {
     if (lastRadarScan) {
       pulseRemainingRef.current = PULSE_VISIBLE_SEC;
@@ -47,17 +46,11 @@ export function RadarPulseOverlay(): React.JSX.Element {
 
   // Shared geometries & per-instance materials (all disposed on unmount)
   const resources = useMemo(() => {
-    // Unit horizontal ring (radius 1.0, thin glowing band) scaled dynamically to scanRadius
     const waveGeo = new THREE.RingGeometry(0.93, 1.0, 64);
     waveGeo.rotateX(-Math.PI / 2);
 
     const boundaryGeo = new THREE.RingGeometry(0.985, 1.0, 72);
     boundaryGeo.rotateX(-Math.PI / 2);
-
-    const markerRingGeo = new THREE.RingGeometry(0.42, 0.54, 32);
-    markerRingGeo.rotateX(-Math.PI / 2);
-
-    const markerCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
 
     const waveMats: THREE.MeshBasicMaterial[] = Array.from(
       { length: WAVE_RING_COUNT },
@@ -83,45 +76,11 @@ export function RadarPulseOverlay(): React.JSX.Element {
       toneMapped: false,
     });
 
-    const markerRingMats: THREE.MeshBasicMaterial[] = Array.from(
-      { length: MAX_CHEST_MARKERS },
-      () =>
-        new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#22D3EE'),
-          transparent: true,
-          opacity: 0,
-          side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending,
-          depthTest: false,
-          depthWrite: false,
-          toneMapped: false,
-        }),
-    );
-
-    const markerCoreMats: THREE.MeshBasicMaterial[] = Array.from(
-      { length: MAX_CHEST_MARKERS },
-      () =>
-        new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#22D3EE'),
-          transparent: true,
-          opacity: 0,
-          wireframe: true,
-          blending: THREE.AdditiveBlending,
-          depthTest: false,
-          depthWrite: false,
-          toneMapped: false,
-        }),
-    );
-
     return {
       waveGeo,
       boundaryGeo,
-      markerRingGeo,
-      markerCoreGeo,
       waveMats,
       boundaryMat,
-      markerRingMats,
-      markerCoreMats,
     };
   }, []);
 
@@ -129,12 +88,8 @@ export function RadarPulseOverlay(): React.JSX.Element {
     return () => {
       resources.waveGeo.dispose();
       resources.boundaryGeo.dispose();
-      resources.markerRingGeo.dispose();
-      resources.markerCoreGeo.dispose();
       for (const m of resources.waveMats) m.dispose();
       resources.boundaryMat.dispose();
-      for (const m of resources.markerRingMats) m.dispose();
-      for (const m of resources.markerCoreMats) m.dispose();
     };
   }, [resources]);
 
@@ -156,7 +111,24 @@ export function RadarPulseOverlay(): React.JSX.Element {
     }
 
     if (rootGroupRef.current) rootGroupRef.current.visible = true;
-    waveTimeRef.current += dt;
+
+    const nearest = lastRadarScan?.nearestPing ?? null;
+    const prox = nearest?.normalizedProximity ?? 0;
+
+    // Speed up wave expansion slightly as signal heats up (pure Hot-Cold tactile feel)
+    const speedBoost = 1.0 + prox * 0.9;
+    waveTimeRef.current += dt * speedBoost;
+
+    // Color wave rings by Lv.4+ nearest tier, or Hot-Cold thermal gradient (Cyan -> Amber -> Gold)
+    if (nearest?.tier) {
+      SCRATCH_COLOR.set(CHEST_TIER_DROP_TABLES[nearest.tier].radarColor);
+    } else if (prox >= 0.65) {
+      SCRATCH_COLOR.copy(WARM_AMBER).lerp(HOT_GOLD, (prox - 0.65) / 0.35);
+    } else if (prox >= 0.3) {
+      SCRATCH_COLOR.copy(COLD_CYAN).lerp(WARM_AMBER, (prox - 0.3) / 0.35);
+    } else {
+      SCRATCH_COLOR.copy(COLD_CYAN);
+    }
 
     const phys = worldRuntime.playerPhysics;
     const px = phys.position[0];
@@ -176,83 +148,25 @@ export function RadarPulseOverlay(): React.JSX.Element {
       const radius = 0.55 + phase * Math.max(0.5, scanRadius - 0.55);
       mesh.position.set(px, py, pz);
       mesh.scale.set(radius, 1, radius);
+      mat.color.copy(SCRATCH_COLOR);
 
-      // Smooth fade-in then fade-out toward scanRadius edge
       const fadeIn = Math.min(1, phase / 0.12);
       const fadeOut = (1 - phase) * (1 - phase);
-      mat.opacity = 0.62 * fadeIn * fadeOut * activeAlpha;
+      mat.opacity = (0.48 + prox * 0.2) * fadeIn * fadeOut * activeAlpha;
     }
 
     // 2. Subtle outer coverage boundary ring matching scanRadius
     if (boundaryRingRef.current) {
       boundaryRingRef.current.position.set(px, py, pz);
       boundaryRingRef.current.scale.set(scanRadius, 1, scanRadius);
+      resources.boundaryMat.color.copy(SCRATCH_COLOR);
       resources.boundaryMat.opacity =
-        (0.16 + 0.06 * Math.sin(waveTimeRef.current * 3.0)) * activeAlpha;
-    }
-
-    // 3. Subtle glowing X-ray rings & markers at detected BuriedChest positions
-    const pings = lastRadarScan?.pings ?? [];
-    const chests = worldRuntime.buriedChests;
-    let markerIdx = 0;
-
-    for (let i = 0; i < pings.length && markerIdx < MAX_CHEST_MARKERS; i++) {
-      const ping = pings[i];
-      let chestPos = ping.worldPosition;
-      if (!chestPos) {
-        const chest = chests.find((c) => c.id === ping.chestId && !c.extracted);
-        if (!chest) continue;
-        chestPos = chest.position;
-      }
-
-      const group = markerGroupRefs.current[markerIdx];
-      const ringMesh = markerRingRefs.current[markerIdx];
-      const coreMesh = markerCoreRefs.current[markerIdx];
-      const ringMat = resources.markerRingMats[markerIdx];
-      const coreMat = resources.markerCoreMats[markerIdx];
-
-      if (group && ringMesh && coreMesh && ringMat && coreMat) {
-        group.visible = true;
-        group.position.set(chestPos[0], chestPos[1], chestPos[2]);
-
-        const pulse = 0.5 + 0.5 * Math.sin(waveTimeRef.current * 5.2 + markerIdx * 0.9);
-        const ringScale = 0.85 + pulse * 0.65;
-        ringMesh.scale.set(ringScale, 1, ringScale);
-
-        coreMesh.rotation.y = waveTimeRef.current * 1.6 + markerIdx;
-        coreMesh.rotation.x = Math.sin(waveTimeRef.current * 1.1 + markerIdx) * 0.35;
-
-        if (ping.isHinted) {
-          ringMat.color.copy(HINT_GOLD);
-          coreMat.color.copy(HINT_GOLD);
-        } else if (ping.tier) {
-          const hex = CHEST_TIER_DROP_TABLES[ping.tier].radarColor;
-          ringMat.color.set(hex);
-          coreMat.color.set(hex);
-        } else {
-          ringMat.color.copy(DEFAULT_CYAN);
-          coreMat.color.copy(DEFAULT_CYAN);
-        }
-
-        // Stronger visibility as player approaches or at Lv.5 X-ray
-        const proximityBoost = 0.45 + ping.normalizedProximity * 0.55;
-        ringMat.opacity = (0.38 + pulse * 0.32) * proximityBoost * activeAlpha;
-        coreMat.opacity = (0.28 + pulse * 0.28) * proximityBoost * activeAlpha;
-      }
-
-      markerIdx++;
-    }
-
-    // Hide unused pooled chest markers
-    for (let i = markerIdx; i < MAX_CHEST_MARKERS; i++) {
-      const group = markerGroupRefs.current[i];
-      if (group) group.visible = false;
+        (0.14 + 0.05 * Math.sin(waveTimeRef.current * 3.0)) * activeAlpha;
     }
   });
 
   return (
     <group ref={rootGroupRef} name="geovault-radar-pulse-overlay" visible={false}>
-      {/* Expanding 3D ground wave rings */}
       {resources.waveMats.map((mat, idx) => (
         <mesh
           key={`wave_${idx}`}
@@ -266,7 +180,6 @@ export function RadarPulseOverlay(): React.JSX.Element {
         />
       ))}
 
-      {/* Scan radius coverage boundary ring */}
       <mesh
         ref={boundaryRingRef}
         geometry={resources.boundaryGeo}
@@ -274,36 +187,6 @@ export function RadarPulseOverlay(): React.JSX.Element {
         frustumCulled={false}
         renderOrder={4}
       />
-
-      {/* Pooled X-ray markers for detected BuriedChests */}
-      {Array.from({ length: MAX_CHEST_MARKERS }).map((_, idx) => (
-        <group
-          key={`chest_marker_${idx}`}
-          ref={(el) => {
-            markerGroupRefs.current[idx] = el;
-          }}
-          visible={false}
-        >
-          <mesh
-            ref={(el) => {
-              markerRingRefs.current[idx] = el;
-            }}
-            geometry={resources.markerRingGeo}
-            material={resources.markerRingMats[idx]}
-            frustumCulled={false}
-            renderOrder={12}
-          />
-          <mesh
-            ref={(el) => {
-              markerCoreRefs.current[idx] = el;
-            }}
-            geometry={resources.markerCoreGeo}
-            material={resources.markerCoreMats[idx]}
-            frustumCulled={false}
-            renderOrder={12}
-          />
-        </group>
-      ))}
     </group>
   );
 }

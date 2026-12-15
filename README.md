@@ -28,35 +28,34 @@ npm run build
 
 ---
 
-## 2. Chạy & Deploy Backend Co-op / Cloud Save (Cloudflare Workers + D1 + Durable Objects)
+## 2. Chạy & Deploy Full-Stack lên Cloudflare Workers (Static Assets + D1 + Durable Objects)
 
-Frontend tự động hoạt động ở chế độ **Solo offline** nếu chưa thiết lập `VITE_API_BASE_URL`. Để bật Co-op 2–4 người và Bảng Xếp Hạng:
+GeoVault được cấu hình chạy **trọn gói Full-Stack trong 1 Cloudflare Worker duy nhất** (`worker/wrangler.jsonc`), tự phục vụ cả giao diện tĩnh `dist/` (98 file) lẫn API `/api/*`, Auth + Cloud Save + Bảng Xếp Hạng (D1) và Co-op 2–4 người (SQLite Durable Objects) trên cùng 1 tên miền (không lo lỗi CORS, chạy ngay trên gói Free Plan):
 
-```bash
+- **Production Live URL:** `https://geovault.geovault-worker.workers.dev`
+- **Cloudflare D1 Database:** `geovault-db` (`APAC`)
+
+### Chạy Full-Stack Local (Frontend + Worker + D1 Local)
+
+```powershell
 cd worker
 npm install
-npx wrangler d1 create geovault-db
-# Cập nhật database_id trong worker/wrangler.jsonc
-npx wrangler d1 execute geovault-db --local --file=./schema.sql
-npm run dev
+.\node_modules\.bin\wrangler.cmd d1 execute geovault-db --local --file=./schema.sql
+cd ..
+npm run cf:dev
 ```
 
-Tạo file `.env.local` ở thư mục gốc dự án:
+### Deploy Cập Nhật Lên Cloudflare Production (1 lệnh)
 
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8787
-VITE_WS_BASE_URL=ws://127.0.0.1:8787
+```powershell
+# Đăng nhập Cloudflare (chỉ cần làm 1 lần trên máy mới)
+cd worker; .\node_modules\.bin\wrangler.cmd login; cd ..
+
+# Build Frontend + Deploy trọn gói lên Cloudflare Workers
+npm run cf:deploy
 ```
 
-Deploy lên Cloudflare Production:
-
-```bash
-cd worker
-npx wrangler d1 execute geovault-db --remote --file=./schema.sql
-npx wrangler deploy
-```
-
-Sau đó build & deploy thư mục `dist/` lên Cloudflare Pages với `VITE_API_BASE_URL` và `VITE_WS_BASE_URL` trỏ tới Worker URL.
+> **Tự động Deploy qua GitHub (Cloudflare Workers Builds):** Trong Cloudflare Dashboard → **Workers & Pages → `geovault` → Settings → Builds & Deployments**, kết nối repo GitHub `truongvany/GeoVault`, đặt **Build command:** `npm install && npm run build && npm --prefix worker install`, **Deploy command:** `npm --prefix worker run deploy` (Root directory: `/`). Khi có thay đổi schema SQL, chạy 1 lần `npm --prefix worker run db:migrate:remote`.
 
 ---
 

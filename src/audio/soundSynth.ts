@@ -1113,6 +1113,44 @@ class SoundSynth {
     }
   }
 
+  /** Soft parchment / chronicle page-turn rustle for the Story Reader. */
+  playStoryPageTurn(): void {
+    const g = this.getReadyGraph('radar_ui');
+    if (!g) return;
+    this.playNoiseBurst({
+      ...g,
+      kind: 'white',
+      filterType: 'bandpass',
+      freqStart: 2100,
+      freqEnd: 1100,
+      q: 1.6,
+      durationSec: 0.14,
+      gainPeak: 0.09,
+      attackSec: 0.02,
+    });
+  }
+
+  /** Warm bronze bell chime when completing a 3-act historical story (+KP). */
+  playStoryChime(): void {
+    const g = this.getReadyGraph('radar_ui');
+    if (!g) return;
+    const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 warm harmonic triad
+    notes.forEach((freq, i) => {
+      const start = g.ctx.currentTime + i * 0.08;
+      const osc = g.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      const gain = g.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.72);
+      osc.connect(gain);
+      gain.connect(g.out);
+      osc.start(start);
+      osc.stop(start + 0.75);
+    });
+  }
+
   /** Drains and plays a batch of queued AudioEvents. */
   drainRuntimeAudio(events: readonly AudioEvent[]): void {
     for (let i = 0; i < events.length; i++) {

@@ -45,8 +45,14 @@ import { getChapter } from '../../data/chapters';
 import { getBackpackTier, getPickaxeTier, KEYBINDINGS } from '../../data/equipment';
 import { useAuthStore } from '../../store/authStore';
 import {
+  GRAPHICS_PRESET_CONFIGS,
   useSettingsStore,
-  type GraphicsQuality,
+  type AntialiasingMode,
+  type ColorGradingPreset,
+  type GraphicsPresetId,
+  type ParticleDensity,
+  type ShadowQuality,
+  type ViewDistanceMode,
 } from '../../store/settingsStore';
 import { useGameStore, type UpgradeSlot } from '../../store/useGameStore';
 import { worldRuntime } from '../../store/worldRuntime';
@@ -69,30 +75,153 @@ export interface PauseSettingsModalProps {
 const SANDBOX_LEVELS: readonly EquipmentLevel[] = [1, 2, 3, 4, 5];
 
 const QUALITY_PRESETS: ReadonlyArray<{
-  id: GraphicsQuality;
+  id: GraphicsPresetId;
   label: string;
   desc: string;
   spec: string;
 }> = [
   {
     id: 'low',
-    label: 'Thấp (Mượt tối đa)',
-    desc: 'Tắt hậu kỳ Bloom & khử răng cưa, tối ưu máy yếu / pin laptop.',
-    spec: 'DPR 1.0x · Tầm nhìn gần',
+    label: 'Thấp',
+    desc: 'Tối ưu máy yếu & pin laptop, tắt bóng và hậu kỳ.',
+    spec: `${Math.round(GRAPHICS_PRESET_CONFIGS.low.renderScale * 100)}% · Tắt bóng · Gần`,
   },
   {
     id: 'medium',
-    label: 'Trung bình (Cân bằng)',
-    desc: 'Giữ ánh sáng Bloom đẹp cùng độ phân giải sắc nét ổn định 60 FPS.',
-    spec: 'DPR 1.5x · Tầm nhìn vừa',
+    label: 'Trung bình',
+    desc: 'Cân bằng 60 FPS ổn định, bóng 1024px & MSAA 2×.',
+    spec: `${Math.round(GRAPHICS_PRESET_CONFIGS.medium.renderScale * 100)}% · 1024px · MSAA 2×`,
   },
   {
     id: 'high',
-    label: 'Cao (Chuẩn Bảo Tàng)',
-    desc: 'Độ phân giải gốc 2x, phản chiếu HDRI 256px & tầm nhìn núi tối đa.',
-    spec: 'DPR 2.0x · Full Bloom',
+    label: 'Cao',
+    desc: 'Chuẩn Bảo Tàng, bóng mềm 2048px & tầm nhìn xa.',
+    spec: `${Math.round(GRAPHICS_PRESET_CONFIGS.high.renderScale * 100)}% · 2048px · MSAA 4×`,
+  },
+  {
+    id: 'ultra',
+    label: 'Cực đại',
+    desc: 'Độ phân giải gốc 200%, sắc nét tối đa toàn cảnh.',
+    spec: `${Math.round(GRAPHICS_PRESET_CONFIGS.ultra.renderScale * 100)}% · 2048px · MSAA 4×`,
   },
 ];
+
+const SHADOW_OPTIONS: ReadonlyArray<{ value: ShadowQuality; label: string }> = [
+  { value: 'off', label: 'Tắt' },
+  { value: 'medium', label: '1024px' },
+  { value: 'high', label: '2048px' },
+];
+
+const VIEW_DISTANCE_OPTIONS: ReadonlyArray<{ value: ViewDistanceMode; label: string }> = [
+  { value: 'near', label: 'Gần' },
+  { value: 'medium', label: 'Vừa' },
+  { value: 'far', label: 'Xa' },
+];
+
+const COLOR_GRADING_OPTIONS: ReadonlyArray<{ value: ColorGradingPreset; label: string }> = [
+  { value: 'heritage', label: 'Di Sản' },
+  { value: 'vivid', label: 'Thực Địa Sắc Nét' },
+  { value: 'cinematic', label: 'Điện Ảnh' },
+];
+
+const ANTIALIASING_OPTIONS: ReadonlyArray<{ value: AntialiasingMode; label: string }> = [
+  { value: 'off', label: 'Tắt' },
+  { value: 'msaa2', label: '2×' },
+  { value: 'msaa4', label: '4×' },
+];
+
+const PARTICLE_DENSITY_OPTIONS: ReadonlyArray<{ value: ParticleDensity; label: string }> = [
+  { value: 'low', label: 'Thấp' },
+  { value: 'medium', label: 'Vừa' },
+  { value: 'high', label: 'Cao' },
+];
+
+function SegmentedRow<T extends string>({
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <div className="text-xs font-semibold text-stone-100">{label}</div>
+        {hint && <div className="mt-0.5 text-[11px] leading-snug text-stone-400">{hint}</div>}
+      </div>
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="inline-flex shrink-0 flex-wrap items-center gap-1 rounded-lg border border-[#D4A359]/18 bg-[#080605] p-0.5"
+      >
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(opt.value)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                active
+                  ? 'bg-[#D4A359]/22 text-[#FEF6E4] shadow-[inset_0_0_0_1px_rgba(212,163,89,0.55)]'
+                  : 'text-stone-400 hover:bg-stone-900/80 hover:text-stone-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function EditorialToggleRow({
+  label,
+  description,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2.5">
+      <div className="min-w-0">
+        <div className="text-xs font-semibold text-stone-100">{label}</div>
+        <div className="mt-0.5 text-[11px] leading-snug text-stone-400">{description}</div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onToggle}
+        className={`relative inline-flex h-5.5 w-10 shrink-0 items-center rounded-full border transition ${
+          checked
+            ? 'border-[#D4A359]/70 bg-amber-500/80'
+            : 'border-stone-700 bg-stone-800/90'
+        }`}
+      >
+        <span
+          className={`inline-block h-3.5 w-3.5 transform rounded-full shadow transition ${
+            checked ? 'translate-x-5 bg-[#FEF6E4]' : 'translate-x-1 bg-stone-400'
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
 
 function SliderRow({
   id,
@@ -203,9 +332,19 @@ export function PauseSettingsModal({
   const sfxVolume = useSettingsStore((s) => s.sfxVolume);
   const radarUiVolume = useSettingsStore((s) => s.radarUiVolume);
   const graphicsQuality = useSettingsStore((s) => s.graphicsQuality);
+  const renderScale = useSettingsStore((s) => s.renderScale);
+  const shadowQuality = useSettingsStore((s) => s.shadowQuality);
+  const viewDistance = useSettingsStore((s) => s.viewDistance);
+  const exposure = useSettingsStore((s) => s.exposure);
+  const particleDensity = useSettingsStore((s) => s.particleDensity);
+  const antialiasing = useSettingsStore((s) => s.antialiasing);
+  const colorGrading = useSettingsStore((s) => s.colorGrading);
   const fov = useSettingsStore((s) => s.fov);
   const bloomEnabled = useSettingsStore((s) => s.bloomEnabled);
+  const vignetteEnabled = useSettingsStore((s) => s.vignetteEnabled);
+  const cameraShakeEnabled = useSettingsStore((s) => s.cameraShakeEnabled);
   const showFps = useSettingsStore((s) => s.showFps);
+  const showGpuTelemetry = useSettingsStore((s) => s.showGpuTelemetry);
   const mouseSensitivity = useSettingsStore((s) => s.mouseSensitivity);
   const invertY = useSettingsStore((s) => s.invertY);
   const updateSettings = useSettingsStore((s) => s.updateSettings);
@@ -612,7 +751,7 @@ export function PauseSettingsModal({
               </div>
 
               {/* Scrollable Tab Body */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <div className="min-h-0 flex-1 overflow-y-auto scroll-smooth px-5 py-5 sm:px-6">
                 {/* TAB 1: OVERVIEW / ĐẢO TEST */}
                 {activeTab === 'overview' && (
                   <div className="space-y-5">
@@ -848,43 +987,59 @@ export function PauseSettingsModal({
                   </div>
                 )}
 
-                {/* TAB 3: GRAPHICS */}
+                {/* TAB 3: GRAPHICS (Editorial Taste Skill — Hairline Sections, Zero Box-in-Box) */}
                 {activeTab === 'graphics' && (
-                  <div className="space-y-5">
+                  <div className="space-y-6 pb-2">
+                    {/* Section 1: Chất lượng tổng thể */}
                     <div>
-                      <div className="mb-2.5 text-xs font-semibold text-stone-200">
-                        Chất lượng đồ họa 3D
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold tracking-[0.18em] text-[#D4A359] uppercase">
+                          Chất lượng tổng thể
+                        </span>
+                        {graphicsQuality === 'custom' && (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-amber-400"
+                            />
+                            Đang dùng cấu hình Tùy chỉnh
+                          </span>
+                        )}
                       </div>
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+
+                      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                         {QUALITY_PRESETS.map((preset) => {
                           const active = graphicsQuality === preset.id;
                           return (
                             <button
                               key={preset.id}
                               type="button"
+                              aria-pressed={active}
                               onClick={() => setGraphicsQuality(preset.id)}
-                              className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
+                              className={`flex flex-col justify-between rounded-xl border px-3 py-2.5 text-left transition ${
                                 active
-                                  ? 'border-amber-400/75 bg-amber-500/15 shadow-[0_0_20px_rgba(245,158,11,0.14)]'
-                                  : 'border-stone-800 bg-stone-950/75 hover:border-stone-700 hover:bg-stone-900/70'
+                                  ? 'border-[#D4A359]/75 bg-[#D4A359]/14 shadow-[inset_0_1px_0_rgba(254,246,228,0.12)]'
+                                  : 'border-stone-800/90 bg-stone-950/60 hover:border-[#D4A359]/35 hover:bg-stone-900/55'
                               }`}
                             >
                               <div>
                                 <div className="flex items-center justify-between gap-1">
                                   <span
                                     className={`text-xs font-bold ${
-                                      active ? 'text-amber-200' : 'text-stone-100'
+                                      active ? 'text-[#FEF6E4]' : 'text-stone-200'
                                     }`}
                                   >
                                     {preset.label}
                                   </span>
-                                  {active && <Check className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
+                                  {active && (
+                                    <Check className="h-3.5 w-3.5 shrink-0 text-[#D4A359]" />
+                                  )}
                                 </div>
-                                <p className="mt-1.5 text-[11px] leading-relaxed text-stone-400">
+                                <p className="mt-1 text-[11px] leading-snug text-stone-400">
                                   {preset.desc}
                                 </p>
                               </div>
-                              <div className="mt-3 text-[10px] font-semibold text-amber-300/80 tabular-nums">
+                              <div className="mt-2.5 border-t border-[#D4A359]/12 pt-1.5 text-[10px] font-semibold text-[#E5C992]/85 tabular-nums">
                                 {preset.spec}
                               </div>
                             </button>
@@ -893,32 +1048,144 @@ export function PauseSettingsModal({
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-stone-800/90 bg-stone-950/70 p-4">
-                      <SliderRow
-                        id="settings-fov"
-                        label="Góc nhìn camera (FOV)"
-                        valueLabel={`${fov}°`}
-                        min={60}
-                        max={95}
-                        step={1}
-                        value={fov}
-                        onChange={(val) => updateSettings({ fov: val })}
-                      />
+                    {/* Section 2: Hiển thị & Ánh sáng */}
+                    <div className="border-t border-[#D4A359]/18 pt-5">
+                      <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#D4A359] uppercase">
+                        Hiển thị &amp; Ánh sáng
+                      </div>
+                      <div className="divide-y divide-[#D4A359]/12">
+                        <div className="py-2.5">
+                          <SliderRow
+                            id="settings-render-scale"
+                            label="Độ phân giải (Render Scale)"
+                            valueLabel={`${Math.round(renderScale * 100)}%`}
+                            min={0.75}
+                            max={2.0}
+                            step={0.05}
+                            value={renderScale}
+                            onChange={(val) => updateSettings({ renderScale: val })}
+                          />
+                        </div>
+
+                        <SegmentedRow
+                          label="Bóng đổ mặt trời"
+                          hint="Bóng nắng mềm ngoài đảo (PCFSoftShadowMap)."
+                          value={shadowQuality}
+                          options={SHADOW_OPTIONS}
+                          onChange={(val) => updateSettings({ shadowQuality: val })}
+                        />
+
+                        <SegmentedRow
+                          label="Tầm nhìn & Sương mù"
+                          hint="Khoảng cách hiện địa hình núi, mặt biển và sương mù chân trời."
+                          value={viewDistance}
+                          options={VIEW_DISTANCE_OPTIONS}
+                          onChange={(val) => updateSettings({ viewDistance: val })}
+                        />
+
+                        <div className="py-2.5">
+                          <SliderRow
+                            id="settings-exposure"
+                            label="Độ sáng & Phơi sáng hang tối"
+                            valueLabel={`${Math.round(exposure * 100)}%`}
+                            min={0.75}
+                            max={1.45}
+                            step={0.05}
+                            value={exposure}
+                            onChange={(val) => updateSettings({ exposure: val })}
+                          />
+                        </div>
+
+                        <div className="py-2.5">
+                          <SliderRow
+                            id="settings-fov"
+                            label="Góc nhìn camera (FOV)"
+                            valueLabel={`${fov}°`}
+                            min={60}
+                            max={95}
+                            step={1}
+                            value={fov}
+                            onChange={(val) => updateSettings({ fov: val })}
+                          />
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="space-y-2.5">
-                      <ToggleRow
-                        label="Hiệu ứng phát sáng Bloom & Hậu kỳ"
-                        description="Tạo quầng sáng mềm cho Đèn Cắm Hang, vòng hào quang cổ vật Hạng S và tủ kính Bảo Tàng 3D."
-                        checked={bloomEnabled}
-                        onToggle={() => updateSettings({ bloomEnabled: !bloomEnabled })}
-                      />
-                      <ToggleRow
-                        label="Hiển thị chỉ số khung hình (FPS)"
-                        description="Gắn bộ đếm FPS thời gian thực gọn nhẹ ở góc dưới bên phải khi ở trong Đảo hoặc Bảo Tàng 3D."
-                        checked={showFps}
-                        onToggle={() => updateSettings({ showFps: !showFps })}
-                      />
+                    {/* Section 3: Hậu kỳ & Môi trường */}
+                    <div className="border-t border-[#D4A359]/18 pt-5">
+                      <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#D4A359] uppercase">
+                        Hậu kỳ &amp; Môi trường
+                      </div>
+                      <div className="divide-y divide-[#D4A359]/12">
+                        <SegmentedRow
+                          label="Bộ màu 3D"
+                          hint="Áp dụng trực tiếp lên không gian đảo và Bảo Tàng 3D."
+                          value={colorGrading}
+                          options={COLOR_GRADING_OPTIONS}
+                          onChange={(val) => updateSettings({ colorGrading: val })}
+                        />
+
+                        <SegmentedRow
+                          label="Khử răng cưa MSAA"
+                          hint="Đổi trực tiếp trên bộ hậu kỳ không cần tải lại màn hình."
+                          value={antialiasing}
+                          options={ANTIALIASING_OPTIONS}
+                          onChange={(val) => updateSettings({ antialiasing: val })}
+                        />
+
+                        <SegmentedRow
+                          label="Mật độ Hạt & Cây cỏ"
+                          hint="Điều tiết bụi nắng, bụi khoáng, mảnh đá bắn và mật độ thảm thực vật."
+                          value={particleDensity}
+                          options={PARTICLE_DENSITY_OPTIONS}
+                          onChange={(val) => updateSettings({ particleDensity: val })}
+                        />
+
+                        <EditorialToggleRow
+                          label="Phát sáng Bloom"
+                          description="Tạo quầng sáng mềm cho Đèn Cắm Hang, vòng hào quang cổ vật Hạng S và tủ kính Bảo Tàng 3D."
+                          checked={bloomEnabled}
+                          onToggle={() => updateSettings({ bloomEnabled: !bloomEnabled })}
+                        />
+
+                        <EditorialToggleRow
+                          label="Viền tối điện ảnh Vignette"
+                          description="Phủ tối nhẹ bốn góc khung hình tăng chiều sâu điện ảnh trong hang và Đại Bảo Tàng."
+                          checked={vignetteEnabled}
+                          onToggle={() => updateSettings({ vignetteEnabled: !vignetteEnabled })}
+                        />
+
+                        <EditorialToggleRow
+                          label="Rung camera khi đào (Tắt để chống say FPS)"
+                          description="Giữ góc nhìn ổn định tuyệt đối bằng cách tắt rung màn hình khi bổ cuốc và nhịp bước chân."
+                          checked={cameraShakeEnabled}
+                          onToggle={() =>
+                            updateSettings({ cameraShakeEnabled: !cameraShakeEnabled })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {/* Section 4: Giám sát hiệu năng */}
+                    <div className="border-t border-[#D4A359]/18 pt-5">
+                      <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#D4A359] uppercase">
+                        Giám sát hiệu năng
+                      </div>
+                      <div className="divide-y divide-[#D4A359]/12">
+                        <EditorialToggleRow
+                          label="Hiển thị FPS"
+                          description="Gắn bộ đếm khung hình gọn nhẹ ở góc dưới bên phải trong Đảo và Bảo Tàng 3D."
+                          checked={showFps}
+                          onToggle={() => updateSettings({ showFps: !showFps })}
+                        />
+
+                        <EditorialToggleRow
+                          label="Thông số GPU nâng cao (FPS · Draw Calls · Tris · DPR)"
+                          description="Hiển thị thêm số lượt vẽ (Draw Calls), tổng đa giác (Tris) và tỷ lệ điểm ảnh WebGL2."
+                          checked={showGpuTelemetry}
+                          onToggle={() => updateSettings({ showGpuTelemetry: !showGpuTelemetry })}
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
