@@ -115,7 +115,7 @@ export default function App() {
 
   // Automatically crossfade heritage BGM per screen & active Vietnamese chapter
   useEffect(() => {
-    if (appScreen === 'hub') {
+    if (appScreen === 'hub' || appScreen === 'landing' || appScreen === 'auth') {
       musicEngine.setCaveDepth(0);
       musicEngine.setGameScene('hub');
     } else if (appScreen === 'island') {

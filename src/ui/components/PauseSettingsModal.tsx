@@ -39,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { musicEngine } from '../../audio/musicEngine';
 import { soundSynth } from '../../audio/soundSynth';
 import { ARTIFACTS } from '../../data/artifacts';
 import { getChapter } from '../../data/chapters';
@@ -418,6 +419,9 @@ export function PauseSettingsModal({
       toggleGameSoundMuted();
     }
     soundSynth.setMuted(nextMuted);
+    if (!nextMuted) {
+      musicEngine.syncResumePending();
+    }
   };
 
   const handleAudioChange = (patch: {

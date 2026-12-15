@@ -26,6 +26,53 @@ function jitter(range = 0.06): number {
   return 1 + (Math.random() * 2 - 1) * range;
 }
 
+export function decodeAudioDataCompat(
+  ctx: AudioContext,
+  rawBuffer: ArrayBuffer,
+): Promise<AudioBuffer> {
+  const copy = rawBuffer.slice(0);
+  return new Promise<AudioBuffer>((resolve, reject) => {
+    let settled = false;
+    const onResolve = (decoded: AudioBuffer) => {
+      if (settled) return;
+      settled = true;
+      resolve(decoded);
+    };
+    const onReject = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+    try {
+      const maybePromise = ctx.decodeAudioData(copy, onResolve, onReject);
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(onResolve, onReject);
+      }
+    } catch (err) {
+      onReject(err);
+    }
+  });
+}
+
+function configureIosAudioSessionPlayback(): void {
+  try {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {
+    // Ignore browsers without AudioSession API
+  }
+}
+
+function isTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  if ('ontouchstart' in window) return true;
+  if (typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 0) return true;
+  return false;
+}
+
 class SoundSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -52,7 +99,9 @@ class SoundSynth {
   private unlockCallbacks = new Set<() => void>();
   private unlockNotified = false;
   private notifyingUnlock = false;
-  private resumeInFlight = false;
+  private iosAudioWarmedUp = false;
+  private stateChangeHandler: (() => void) | null = null;
+  private gestureCleanup: (() => void) | null = null;
   private sampleCache = new Map<string, AudioBuffer>();
   private manifestLoading = false;
   private manifestLoaded = false;
@@ -92,6 +141,9 @@ class SoundSynth {
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
+
+    // Allow Web Audio on iOS 17+ Safari even if the physical iPhone Silent Switch is enabled
+    configureIosAudioSessionPlayback();
 
     if (!this.ctx) {
       try {
@@ -154,27 +206,56 @@ class SoundSynth {
         this.analyser = analyser;
         this.whiteNoiseBuffer = this.createNoiseBuffer(ctx, 'white');
         this.brownNoiseBuffer = this.createNoiseBuffer(ctx, 'brown');
+
+        // Track AudioContext state transitions (e.g. mobile 'interrupted' / 'suspended' -> 'running')
+        const onStateChange = () => {
+          if (!this.ctx) return;
+          if (this.ctx.state === 'running') {
+            this.notifyUnlockedOnce();
+            void this.preloadStudioSamples();
+          } else {
+            this.unlockNotified = false;
+          }
+        };
+        this.stateChangeHandler = onStateChange;
+        ctx.addEventListener?.('statechange', onStateChange);
       } catch {
         return;
       }
     }
 
-    if (this.ctx && this.ctx.state === 'suspended') {
+    // On iOS/mobile touch browsers, play a 1-frame silent buffer inside a gesture to wake the audio bus
+    if (this.ctx && !this.iosAudioWarmedUp && isTouchDevice()) {
+      try {
+        const silent = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        this.iosAudioWarmedUp = true;
+      } catch {
+        // Ignore if context cannot start silent warmup yet
+      }
+    }
+
+    // Handle BOTH 'suspended' and iOS Safari 'interrupted' states without ever deadlocking resume()
+    const state = this.ctx?.state as string | undefined;
+    if (this.ctx && state && state !== 'running' && state !== 'closed') {
       this.unlockNotified = false;
-      if (!this.resumeInFlight) {
-        this.resumeInFlight = true;
-        void this.ctx
-          .resume()
-          .then(() => {
-            if (this.ctx && this.ctx.state === 'running') {
-              this.notifyUnlockedOnce();
-              void this.preloadStudioSamples();
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            this.resumeInFlight = false;
-          });
+      try {
+        const resumeResult = this.ctx.resume();
+        if (resumeResult && typeof resumeResult.then === 'function') {
+          void resumeResult
+            .then(() => {
+              if (this.ctx && this.ctx.state === 'running') {
+                this.notifyUnlockedOnce();
+                void this.preloadStudioSamples();
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Ignore synchronous resume rejection
       }
     } else if (this.ctx && this.ctx.state === 'running') {
       this.notifyUnlockedOnce();
@@ -252,7 +333,7 @@ class SoundSynth {
             if (!r.ok) return;
             const buf = await r.arrayBuffer();
             if (!this.ctx) return;
-            const decoded = await this.ctx.decodeAudioData(buf);
+            const decoded = await decodeAudioDataCompat(this.ctx, buf);
             this.sampleCache.set(key, decoded);
           } catch {
             // Keep procedural fallback for this sample
@@ -286,20 +367,53 @@ class SoundSynth {
   }
 
   /**
-   * Binds a one-time window pointerdown/keydown listener to unlock AudioContext cleanly.
+   * Binds lightweight capture-phase gesture & visibility listeners so AudioContext unlocks reliably
+   * on Desktop, iOS Safari (touchend/click), and Android Chrome, and auto-recovers after fullscreen
+   * or orientation transitions.
    */
   bindAutoUnlock(): void {
     if (typeof window === 'undefined' || this.unlockListenersBound) return;
     this.unlockListenersBound = true;
+
     const onGesture = () => {
+      // Ultra-fast O(1) path once audio is already running and unlocked
+      if (this.ctx && this.ctx.state === 'running' && this.unlockNotified) {
+        return;
+      }
       this.unlockAudio();
-      if (this.ctx && this.ctx.state === 'running') {
-        window.removeEventListener('pointerdown', onGesture);
-        window.removeEventListener('keydown', onGesture);
+    };
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden && this.ctx) {
+        if ((this.ctx.state as string) !== 'running') {
+          this.unlockAudio();
+        }
       }
     };
-    window.addEventListener('pointerdown', onGesture, { passive: true });
-    window.addEventListener('keydown', onGesture, { passive: true });
+
+    const opts: AddEventListenerOptions = { capture: true, passive: true };
+    const events: ReadonlyArray<keyof WindowEventMap> = [
+      'pointerdown',
+      'touchstart',
+      'touchend',
+      'click',
+      'keydown',
+    ];
+    for (const evt of events) {
+      window.addEventListener(evt, onGesture, opts);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    this.gestureCleanup = () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, onGesture, opts);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }
 
   setMuted(muted: boolean): void {
@@ -443,9 +557,6 @@ class SoundSynth {
 
   private getReadyGraph(channel: 'sfx' | 'radar_ui' = 'sfx'): { ctx: AudioContext; out: GainNode } | null {
     if (this.muted) return null;
-    if (!this.ctx || !this.masterGain) {
-      this.unlockAudio();
-    }
     if (!this.ctx || !this.masterGain || this.ctx.state !== 'running') {
       return null;
     }
@@ -1043,6 +1154,10 @@ class SoundSynth {
   }
 
   playUiClick(): void {
+    if (this.muted) return;
+    if (!this.ctx || this.ctx.state !== 'running') {
+      this.unlockAudio();
+    }
     const g = this.getReadyGraph('radar_ui');
     if (!g) return;
     this.playTone({
@@ -1159,7 +1274,15 @@ class SoundSynth {
   }
 
   dispose(): void {
+    if (this.gestureCleanup) {
+      this.gestureCleanup();
+      this.gestureCleanup = null;
+    }
     if (this.ctx) {
+      if (this.stateChangeHandler) {
+        this.ctx.removeEventListener?.('statechange', this.stateChangeHandler);
+        this.stateChangeHandler = null;
+      }
       void Promise.resolve(this.ctx.close?.()).catch(() => {});
       this.ctx = null;
       this.masterGain = null;
@@ -1173,9 +1296,10 @@ class SoundSynth {
       this.whiteNoiseBuffer = null;
       this.brownNoiseBuffer = null;
     }
+    this.unlockListenersBound = false;
     this.unlockNotified = false;
     this.notifyingUnlock = false;
-    this.resumeInFlight = false;
+    this.iosAudioWarmedUp = false;
     this.manifestLoading = false;
     this.manifestLoaded = false;
     this.sampleCache.clear();

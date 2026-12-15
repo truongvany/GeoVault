@@ -41,6 +41,7 @@ import { soundSynth } from '../audio/soundSynth';
 import { CHAPTERS } from '../data/chapters';
 import { useAuthStore } from '../store/authStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useGameStore } from '../store/useGameStore';
 import type { ChapterId } from '../types/game';
 import { requestGameLandscape } from '../utils/mobileOrientation';
 import { AuthModal } from './components/AuthModal';
@@ -280,6 +281,9 @@ export function LandingPage() {
   const loginAsGuest = useAuthStore((s) => s.loginAsGuest);
   const muted = useSettingsStore((s) => s.muted);
   const toggleMuted = useSettingsStore((s) => s.toggleMuted);
+  const gameSoundMuted = useGameStore((s) => s.soundMuted);
+  const toggleGameSoundMuted = useGameStore((s) => s.toggleSoundMuted);
+  const effectiveMuted = muted || gameSoundMuted;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -320,11 +324,18 @@ export function LandingPage() {
 
   const handleToggleSound = () => {
     soundSynth.unlockAudio();
-    toggleMuted();
-    const nextMuted = useSettingsStore.getState().muted;
+    const nextMuted = !effectiveMuted;
+    if (muted !== nextMuted) {
+      toggleMuted();
+    }
+    if (gameSoundMuted !== nextMuted) {
+      toggleGameSoundMuted();
+    }
     soundSynth.setMuted(nextMuted);
     if (!nextMuted) {
+      musicEngine.setGameScene('hub');
       musicEngine.syncResumePending();
+      soundSynth.playUiClick();
     }
   };
 
@@ -408,15 +419,15 @@ export function LandingPage() {
             <button
               type="button"
               onClick={handleToggleSound}
-              aria-label={muted ? 'Bật âm thanh nền' : 'Tắt âm thanh nền'}
-              title={muted ? 'Bật nhạc nền' : 'Tắt nhạc nền'}
+              aria-label={effectiveMuted ? 'Bật âm thanh nền' : 'Tắt âm thanh nền'}
+              title={effectiveMuted ? 'Bật nhạc nền' : 'Tắt nhạc nền'}
               className={`btn-press relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
-                muted
+                effectiveMuted
                   ? 'border-[#E5D5C0]/16 bg-[#120E0A]/80 text-[#9E9080] hover:border-[#D4A359]/50 hover:text-[#FDE68A]'
                   : 'border-[#D4A359]/50 bg-[#1D150C]/90 text-[#FDE68A] shadow-[0_0_14px_rgba(212,163,89,0.22)]'
               }`}
             >
-              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              {effectiveMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
 
             <button

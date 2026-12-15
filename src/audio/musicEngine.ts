@@ -10,7 +10,7 @@ import {
   BGM_SCENE_BY_ID,
   type BgmSceneId,
 } from '../data/audioCatalog';
-import { soundSynth } from './soundSynth';
+import { decodeAudioDataCompat, soundSynth } from './soundSynth';
 
 export interface StudioLayerMix {
   drum: number; // 0..1
@@ -81,7 +81,9 @@ class MusicEngine {
       try {
         const res = await fetch(url);
         if (!res.ok) {
-          this.failedUrls.add(url);
+          if (res.status === 404 || res.status === 410) {
+            this.failedUrls.add(url);
+          }
           resolveBuffer(null);
           return;
         }
@@ -91,11 +93,11 @@ class MusicEngine {
           resolveBuffer(null);
           return;
         }
-        const decoded = await graph.ctx.decodeAudioData(arr);
+        const decoded = await decodeAudioDataCompat(graph.ctx, arr);
         this.bufferCache.set(url, decoded);
         resolveBuffer(decoded);
       } catch {
-        this.failedUrls.add(url);
+        // Keep retryable on transient mobile network or suspended-context hiccups
         resolveBuffer(null);
       } finally {
         this.loadingUrls.delete(url);

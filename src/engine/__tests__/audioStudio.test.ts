@@ -419,4 +419,163 @@ describe('Audio unlock & BGM loader re-entrancy regression (T8.1 / L007)', () =>
       unsub();
     }
   });
+
+  it('never deadlocks when an earlier resume() hangs and recovers from iOS interrupted state', async () => {
+    let resumeCalls = 0;
+    const resolverRef: { current: (() => void) | null } = { current: null };
+    const stateListeners: Array<() => void> = [];
+    const createdSources: MockBufferSource[] = [];
+
+    class HangingThenRecoveringAudioContext {
+      state: string = 'suspended';
+      sampleRate = 1000;
+      currentTime = 0;
+      destination = {};
+
+      addEventListener(type: string, cb: () => void) {
+        if (type === 'statechange') stateListeners.push(cb);
+      }
+      removeEventListener(_type: string, cb: () => void) {
+        const idx = stateListeners.indexOf(cb);
+        if (idx >= 0) stateListeners.splice(idx, 1);
+      }
+      createGain() {
+        return {
+          gain: {
+            value: 1,
+            setValueAtTime: vi.fn(),
+            linearRampToValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: vi.fn(),
+            setTargetAtTime: vi.fn(),
+            cancelScheduledValues: vi.fn(),
+          },
+          connect: vi.fn(),
+        };
+      }
+      createBiquadFilter() {
+        return {
+          type: 'lowpass',
+          frequency: { value: 12000, setValueAtTime: vi.fn(), setTargetAtTime: vi.fn() },
+          Q: { setValueAtTime: vi.fn() },
+          connect: vi.fn(),
+        };
+      }
+      createConvolver() {
+        return { buffer: null, connect: vi.fn() };
+      }
+      createDynamicsCompressor() {
+        return {
+          threshold: { value: 0 },
+          knee: { value: 0 },
+          ratio: { value: 1 },
+          attack: { value: 0 },
+          release: { value: 0 },
+          connect: vi.fn(),
+        };
+      }
+      createAnalyser() {
+        return { fftSize: 2048, smoothingTimeConstant: 0.8, connect: vi.fn() };
+      }
+      createBuffer(_channels: number, length: number) {
+        return { getChannelData: () => new Float32Array(length) };
+      }
+      createBufferSource() {
+        const src: MockBufferSource = {
+          buffer: null,
+          loop: false,
+          playbackRate: { setValueAtTime: vi.fn() },
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+        };
+        createdSources.push(src);
+        return src;
+      }
+      decodeAudioData() {
+        return Promise.resolve({
+          duration: 10,
+          length: 10000,
+          numberOfChannels: 2,
+          sampleRate: 1000,
+        } as unknown as AudioBuffer);
+      }
+      resume() {
+        resumeCalls++;
+        if (resumeCalls === 1) {
+          // Simulate non-gesture / iOS pointerdown resume() that hangs forever
+          return new Promise<void>(() => {});
+        }
+        return new Promise<void>((resolve) => {
+          resolverRef.current = () => {
+            this.state = 'running';
+            stateListeners.forEach((fn) => fn());
+            resolve();
+          };
+        });
+      }
+      close() {
+        this.state = 'closed';
+        return Promise.resolve();
+      }
+    }
+
+    vi.stubGlobal('window', {
+      AudioContext: HangingThenRecoveringAudioContext,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      setInterval: vi.fn(() => 1),
+      clearInterval: vi.fn(),
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL) => {
+        const url = String(input);
+        if (url === '/audio/manifest.json') {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ sfx: {} }) });
+        }
+        return Promise.resolve({
+          ok: true,
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)),
+        });
+      }),
+    );
+
+    let unlockNotifications = 0;
+    const unsub = soundSynth.onAudioUnlocked(() => {
+      unlockNotifications++;
+      musicEngine.syncResumePending();
+    });
+
+    try {
+      musicEngine.setGameScene('hub');
+      // 1st unlockAudio hangs (previously deadlocked resumeInFlight forever!)
+      soundSynth.unlockAudio();
+      expect(resumeCalls).toBe(1);
+
+      // 2nd unlockAudio from real click/touchend MUST call resume() again
+      soundSynth.unlockAudio();
+      expect(resumeCalls).toBe(2);
+
+      resolverRef.current?.();
+      await flushMicrotasks();
+
+      expect(unlockNotifications).toBe(1);
+      expect(createdSources).toHaveLength(1);
+      expect(createdSources[0].start).toHaveBeenCalledTimes(1);
+
+      // Simulate iOS 'interrupted' state (e.g. mobile fullscreen / screen rotation)
+      const graph = soundSynth.getAudioGraph()!;
+      (graph.ctx as unknown as { state: string }).state = 'interrupted';
+      stateListeners.forEach((fn) => fn());
+
+      // Next user gesture must call resume() again and recover cleanly
+      soundSynth.unlockAudio();
+      expect(resumeCalls).toBe(3);
+      resolverRef.current?.();
+      await flushMicrotasks();
+      expect(unlockNotifications).toBe(2);
+    } finally {
+      unsub();
+    }
+  });
 });
